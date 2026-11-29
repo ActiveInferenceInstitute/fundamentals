@@ -105,6 +105,37 @@ source path.
 Document binding does not relax parser provenance. Missing or unresolved
 pinned-runtime/tag evidence remains unavailable or unverified, never a pass.
 
+## Work the weather example
+
+Open the [weather declaration](../specs/weather_pomdp.gnn.md) and find the
+`water` and `hot` rows of `A`. For each observation, multiply that row by
+the uniform prior `D` element by element, then divide by the sum. Predict the
+most likely hidden state before running the chapter's implementation.
+
+From the repository root, run the example with a scratch output directory:
+
+```bash
+study_dir="$(mktemp -d)"
+ACTIVE_INFERENCE_OUTPUT_ROOT="$study_dir" MPLBACKEND=Agg \
+  uv run --locked python chapters/chapter_09/example_9_1_state_inference.py --save
+```
+
+The terminal prints a posterior for each observation. Compare them with your
+calculation and with `$study_dir/figures/chapter_09/example_9_1_state_inference.png`.
+The `water` posterior peaks at `rainy`. The `hot` posterior peaks at `cloudy`,
+with `sunny` close behind. The uniform prior gives each state the same
+weight, so the largest likelihood in each observation row determines its peak.
+
+Run the focused comparison below to check that the chapter and the GNN
+declaration use the same arrays and reproduce the expected posteriors:
+
+```bash
+uv run --locked pytest tests/test_gnn_spec.py \
+  -k 'declared_arrays_equal_the_chapter_literals or infer_states_reproduces_the_book_posterior'
+```
+
+For pinned parser verification, run the separate `./gate.sh gnn` arm above.
+
 ## What each check proves
 
 | Check | Proves |

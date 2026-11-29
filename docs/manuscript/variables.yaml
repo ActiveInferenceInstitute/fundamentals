@@ -31,10 +31,10 @@ variables:
     value: "gnn-importer-pin/v1"
     source: "specs/gnn-pin.json schema"
   GNN_PIN_TAG:
-    value: "v5.2.0"
+    value: "v5.2.1"
     source: "specs/gnn-pin.json tag"
   GNN_PIN_COMMIT:
-    value: "4a7cccce6d4d7cb483f00323ec5cdd79300f3464"
+    value: "c0becd6aa1bf55e5b865c2fb96ae121232f2c6ca"
     source: "specs/gnn-pin.json commit"
   GNN_PIN_LANGUAGE_VERSION:
     value: "GNN v1.1"

@@ -55,6 +55,10 @@ uv run python scripts/export_notebooks.py
 Each command reports real pass/fail against real artifacts. Read the output,
 change something, run it again. That loop is the practice.
 
+For a Chapter 9 exercise, [work the weather example](gnn.md#work-the-weather-example)
+by hand, run its figure generator in a scratch directory, and check the
+posterior against the GNN declaration.
+
 ## No LLM to skip — the loop *is* the teacher
 
 Unlike some research pipelines that bolt an optional "LLM scientific review"

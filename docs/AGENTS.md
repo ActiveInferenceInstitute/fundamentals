@@ -11,6 +11,7 @@ reader of any page should be obvious from the folder it lives in.
 | `topics/` | Reader who wants a deep dive on a concept (not tied to one chapter) | Walks through a single idea with code snippets and pointers. |
 | `statistics/` | Implementer needing a precise definition of a statistical tool | Documents one symbol or family from `core.diagnostics`. |
 | `reference/` | Library user looking up an API | Lists every public symbol in one src subpackage. |
+| `guides/` | Learner working through an exercise | Connects a calculation to a checked-in model and runnable example. |
 
 The root files (`architecture.md`, `notation.md`) cover cross-cutting
 material and are linked from every subfolder's `README.md`.
@@ -33,6 +34,7 @@ material and are linked from every subfolder's `README.md`.
 | A new concept that spans multiple chapters | `topics/<topic>.md` |
 | A new statistical tool that ships in `core.diagnostics` | `statistics/<tool>.md` |
 | Documentation for a new public symbol or subpackage | extend the matching `reference/<sub>.md` |
+| A worked exercise | `guides/<exercise>.md` |
 
 If you can't figure out the right folder, default to `topics/` and add a
 note in the file header explaining the placement.

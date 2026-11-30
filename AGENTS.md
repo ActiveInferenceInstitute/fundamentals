@@ -108,8 +108,8 @@ domain logic.
 The Chapter 9 §9.1 weather model is declared in
 [`specs/weather_pomdp.gnn.md`](specs/weather_pomdp.gnn.md) using Generalized
 Notation Notation, with the upstream parser revision pinned in
-[`specs/gnn-pin.json`](specs/gnn-pin.json) (GNN v5.3.0,
-commit `8db7dab691a9707854f7aa9622b3e2c269383332`).
+[`specs/gnn-pin.json`](specs/gnn-pin.json) (GNN v5.4.0,
+commit `e2bba8ae2bb5c656558a59cfa5927229f3f4e436`).
 
 - `tests/test_gnn_spec.py` binds the declaration to the implementation: the
   declared `A`/`D` must equal the module-level literals in

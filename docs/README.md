@@ -1,8 +1,8 @@
 # `docs/` — documentation hub
 
-Reference documentation for the Active Inference Fundamentals Python
-companion. Pages are organized into four subfolders by *audience and
-purpose*, plus several cross-cutting files at the root.
+Documentation for the Active Inference Fundamentals Python companion. Start
+with the study guides for a worked example or choose a chapter, concept, or
+API reference below.
 
 > Open-source companion maintained by the
 > [Active Inference Institute](https://activeinference.institute/).
@@ -25,6 +25,8 @@ docs/
 ├── web.md                     ← local browser UI launched by `run.sh --web`
 ├── gnn.md                     ← GNN declaration of the Chapter 9 model, its pin, and the adoption contract
 ├── gate.md                    ← the repository gate: each arm's command and measured wall time
+├── guides/                    ← study paths and worked exercises
+│   └── weather_pomdp.md       ← calculate and check the Chapter 9 posterior
 ├── chapters/                  ← per-book-chapter concept maps
 │   ├── chapter_01.md
 │   ├── chapter_02.md
@@ -77,12 +79,13 @@ docs/
 |---|---|
 | How to set up an environment | [`uv.md`](uv.md) |
 | Browse figures + docs in a local web UI | [`web.md`](web.md) |
-| Where to start reading | [`reading_order.md`](reading_order.md) |
+| Where to start studying | [Study guides](guides/README.md) · [Reading paths](reading_order.md) |
 | How to practice deliberately with no LLM stage | [`learn_by_hand.md`](learn_by_hand.md) |
 | A copy-paste-ready recipe for a common workflow | [`cookbook.md`](cookbook.md) |
 | How the package is organized | [`architecture.md`](architecture.md) |
 | Which Python identifier maps to a book symbol | [`notation.md`](notation.md) |
-| How the Chapter 9 model is declared as GNN and validated | [`gnn.md`](gnn.md) |
+| Work the Chapter 9 weather posterior | [Weather exercise](guides/weather_pomdp.md) |
+| Check the Chapter 9 GNN specification and parser | [GNN conformance reference](gnn.md) |
 | Which command CI runs, and how to run one arm locally | [`gate.md`](gate.md) |
 | What Chapter *N* of the book covers and which scripts mirror it | [`chapters/chapter_<N>.md`](chapters/) |
 | How Bayesian inference / regression / EM / ... works in this codebase | [`topics/`](topics/) |

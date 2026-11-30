@@ -459,13 +459,15 @@ Chapters 1-14 and Appendices A-D, and no Chapter 15.
 chapter's literals and to the book's Eq. 15 posterior;
 [`scripts/validate_gnn_spec.py`](scripts/validate_gnn_spec.py) parses it with the
 pinned parser. CI runs that validator through `./gate.sh gnn`, in its
-`gnn conformance (pinned)` job. See
-[`docs/gnn.md`](docs/gnn.md).
+`gnn conformance (pinned)` job. Calculate and run the posterior in the
+[weather exercise](docs/guides/weather_pomdp.md), or look up the parser setup
+in the [GNN conformance reference](docs/gnn.md).
 
 ### `docs/` — reference documentation
 
 | Subfolder / file | Contents |
 |---|---|
+| [Study guides](docs/guides/README.md) | Reading paths, practice by hand, and the worked Chapter 9 weather example |
 | `architecture.md` | Layered design diagram, key types table, conventions, guide for adding examples |
 | `notation.md` | Symbol-to-identifier mapping for variables, parameters, densities, algorithms |
 | `cookbook.md` | Copy-paste recipes for the 10 most-used workflows |

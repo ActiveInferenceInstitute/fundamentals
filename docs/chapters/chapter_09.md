@@ -83,6 +83,9 @@ agent with a uniform prior, on observing **hot**, infers
 likely than sunny, exactly as the book reports. Validation enforces that every `A`/`B`
 column is a proper categorical (≥0, sums to 1).
 
+Work the calculation for `water` and `hot` and compare the executable result
+in the [weather exercise](../guides/weather_pomdp.md).
+
 ## Dynamic filtering and discrete VFE (§9.2–§9.3)
 
 Adding `B` turns the static categorical model into a hidden Markov model. Filtering becomes

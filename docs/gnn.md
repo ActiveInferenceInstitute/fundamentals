@@ -63,6 +63,11 @@ fabricated.
 # drift guard and pinned-parser test with that runtime
 ./gate.sh gnn
 
+# Offline gate with an installed pinned runtime and a local release tag
+GNN_RUNTIME_PYTHON=/path/to/parser-runtime/bin/python \
+GNN_TAG_CHECKOUT=/path/to/Generalized_Notation_Notation \
+  ./gate.sh gnn
+
 # Validate with the pinned upstream parser from a GNN checkout
 GNN_ROOT=/path/to/Generalized_Notation_Notation \
 GNN_PYTHON=/path/to/parser-runtime/bin/python \
@@ -80,9 +85,16 @@ uv run pytest tests/test_gnn_spec.py -v
 `GNN_ROOT` is a `Generalized_Notation_Notation` checkout: the validator resolves
 the pinned commit with `git archive`, verifies every recorded parser digest, and
 runs the parser from that materialized tree, so a live working copy under
-development is never imported. `GNN_PYTHON` (or `--gnn-runtime`) selects the
-interpreter that has the parser dependencies; the GNN checkout's own `.venv`
-works.
+development is never imported. `GNN_PYTHON` (or `--python`) selects the
+interpreter for the archive-based check. The GNN checkout's own `.venv` works
+if it has the parser dependencies.
+
+For the offline gate, prepare the installed runtime and the local GNN checkout
+in advance. The runtime needs the pinned install's VCS metadata, and the
+checkout must contain the release tag at the pinned commit. `GNN_TAG_CHECKOUT`
+selects that local tag store. For a direct validator call with an installed
+runtime, the equivalent flag is `--gnn-tag-checkout`. Use `GNN_ROOT` for the
+separate archive-based check.
 
 Exit codes are `0` pass with the tag and revision verified, `1` conformance
 failure, and `2` pinned runtime or checkout unavailable or the tag/revision
@@ -115,7 +127,7 @@ posterior by hand, run the example, and compare the declared matrices.
 |---|---|
 | `test_declared_arrays_equal_the_chapter_literals` | The GNN declaration and the implementation's literals are the same model, field by field. |
 | `test_infer_states_reproduces_the_book_posterior` | The declared model, run through this repository's inference, reproduces the book's Eq. 15 numbers. |
-| `validate_gnn_spec.py` (pinned parser) | The document is well-formed GNN under the pinned revision, and the pinned parser and the local reader agree on sections, variables, model name, and `A`/`D`. The parser files are digest-verified before the document is parsed, and the pin's `tag` is resolved to its `commit` in the GNN object store (a `--gnn-root` checkout, or `--verify-tag-remote`); a tag that resolves elsewhere fails as `tag-commit-mismatch`. For an installed runtime the installer's recorded VCS commit is compared with the pin; an install without that metadata is reported as `unresolvable-offline` and leaves the run *not verified* (exit 2), never a pass. A `--gnn-root` directory with no git metadata is digest-verified only: its parser files must match the pin, but its revision is attested as unverified, not as the pinned Git revision. With `--verify-tag-remote`, a remote that cannot answer ends the run as *not run* (exit 2), never a pass. |
+| `validate_gnn_spec.py` (pinned parser) | The document is well-formed GNN under the pinned revision, and the pinned parser and the local reader agree on sections, variables, model name, and `A`/`D`. The parser files are digest-verified before the document is parsed, and the pin's `tag` is resolved to its `commit` in the GNN object store (a `--gnn-root` checkout, a `--gnn-tag-checkout` tag store, or an upstream lookup with `--verify-tag-remote`). A tag that resolves elsewhere fails as `tag-commit-mismatch`. For an installed runtime the installer's recorded VCS commit is compared with the pin; an install without that metadata is reported as `unresolvable-offline` and leaves the run *not verified* (exit 2), never a pass. A `--gnn-root` directory with no git metadata is digest-verified only: its parser files must match the pin, but its revision is attested as unverified, not as the pinned Git revision. With no local tag store, an unavailable upstream lookup ends the run as *not run* (exit 2). |
 
 Nothing above proves the model is scientifically adequate, that the book's
 numbers are correct beyond the asserted Eq. 15 posterior, or that a future

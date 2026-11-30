@@ -18,9 +18,9 @@ commands, and exactly what each check proves.
 |---|---|
 | [`specs/weather_pomdp.gnn.md`](../specs/weather_pomdp.gnn.md) | The GNN declaration: `A` (3×4 likelihood), `D` (uniform prior), the four declared variables, the equations, and the ontology annotations. Hand-authored; it is the canonical statement of the model's structure and parameters. |
 | [`specs/gnn-pin.json`](../specs/gnn-pin.json) | The pin record: upstream repository, tag `v5.3.0`, commit `8db7dab691a9707854f7aa9622b3e2c269383332`, declared language version, recording date, and SHA-256 digests of the parser files the document was reviewed against. |
-| [`src/active_inference/gnn_spec.py`](../src/active_inference/gnn_spec.py) | Dependency-free reader (standard library + NumPy): sections, declared variables, `A`/`D` reshaped to the declared dimensions, `ModelParameters` scalars, and the pin. Not part of the package `__all__`. |
+| [`src/active_inference/gnn_spec.py`](../src/active_inference/gnn_spec.py) | NumPy-backed reader independent of the upstream parser: sections, declared variables, `A`/`D` reshaped to the declared dimensions, `ModelParameters` scalars, and the pin. Not part of the package `__all__`. |
 | [`scripts/gnn_parser_probe.py`](../scripts/gnn_parser_probe.py) | The only module that imports the upstream `gnn` package; runs as a subprocess under the pinned revision. |
-| [`scripts/validate_gnn_spec.py`](../scripts/validate_gnn_spec.py) | The pinned-parser validator: materializes the pinned commit, verifies parser digests, and requires the pinned parser and the dependency-free reader to agree. |
+| [`scripts/validate_gnn_spec.py`](../scripts/validate_gnn_spec.py) | The pinned-parser validator: materializes the pinned commit, verifies parser digests, and requires the pinned parser and the local reader to agree. |
 | [`tests/test_gnn_spec.py`](../tests/test_gnn_spec.py) | The drift guard: binds the declared `A`/`D` to the chapter script's own literals and to the runtime posterior, and runs the validator against the pinned revision. |
 
 ## Where the pin and the check live
@@ -35,13 +35,12 @@ commands, and exactly what each check proves.
 | Local arm that runs the same commands | `./gate.sh gnn` (see [`docs/gate.md`](gate.md)) |
 | Shared setup step used by the job | `ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448` |
 
-The pin file is the only record of the reviewed revision; `.github/GNN.md` is a
-human pointer to it, not a second copy of the values.
+The pin file controls the exact revision used by the gate. The repository
+pointer and this reference describe the pin for readers.
 
 ## What the declaration is bound to
 
-The model is stated twice, deliberately, and the tests make the two copies
-cannot drift:
+The tests compare two authored descriptions of the same model.
 
 1. **Declaration** — `specs/weather_pomdp.gnn.md` (`A`, `D`, variables,
    equations).
@@ -107,34 +106,8 @@ pinned-runtime/tag evidence remains unavailable or unverified, never a pass.
 
 ## Work the weather example
 
-Open the [weather declaration](../specs/weather_pomdp.gnn.md) and find the
-`water` and `hot` rows of `A`. For each observation, multiply that row by
-the uniform prior `D` element by element, then divide by the sum. Predict the
-most likely hidden state before running the chapter's implementation.
-
-From the repository root, run the example with a scratch output directory:
-
-```bash
-study_dir="$(mktemp -d)"
-ACTIVE_INFERENCE_OUTPUT_ROOT="$study_dir" MPLBACKEND=Agg \
-  uv run --locked python chapters/chapter_09/example_9_1_state_inference.py --save
-```
-
-The terminal prints a posterior for each observation. Compare them with your
-calculation and with `$study_dir/figures/chapter_09/example_9_1_state_inference.png`.
-The `water` posterior peaks at `rainy`. The `hot` posterior peaks at `cloudy`,
-with `sunny` close behind. The uniform prior gives each state the same
-weight, so the largest likelihood in each observation row determines its peak.
-
-Run the focused comparison below to check that the chapter and the GNN
-declaration use the same arrays and reproduce the expected posteriors:
-
-```bash
-uv run --locked pytest tests/test_gnn_spec.py \
-  -k 'declared_arrays_equal_the_chapter_literals or infer_states_reproduces_the_book_posterior'
-```
-
-For pinned parser verification, run the separate `./gate.sh gnn` arm above.
+Use the [worked Chapter 9 guide](guides/weather_pomdp.md) to compute the
+posterior by hand, run the example, and compare the declared matrices.
 
 ## What each check proves
 
@@ -142,7 +115,7 @@ For pinned parser verification, run the separate `./gate.sh gnn` arm above.
 |---|---|
 | `test_declared_arrays_equal_the_chapter_literals` | The GNN declaration and the implementation's literals are the same model, field by field. |
 | `test_infer_states_reproduces_the_book_posterior` | The declared model, run through this repository's inference, reproduces the book's Eq. 15 numbers. |
-| `validate_gnn_spec.py` (pinned parser) | The document is well-formed GNN under the pinned revision, and the pinned parser and the dependency-free reader agree on sections, variables, model name, and `A`/`D`. The parser files are digest-verified before the document is parsed, and the pin's `tag` is resolved to its `commit` in the GNN object store (a `--gnn-root` checkout, or `--verify-tag-remote`); a tag that resolves elsewhere fails as `tag-commit-mismatch`. For an installed runtime the installer's recorded VCS commit is compared with the pin; an install without that metadata is reported as `unresolvable-offline` and leaves the run *not verified* (exit 2), never a pass. A `--gnn-root` directory with no git metadata is digest-verified only: its parser files must match the pin, but its revision is attested as unverified, not as the pinned Git revision. With `--verify-tag-remote`, a remote that cannot answer ends the run as *not run* (exit 2), never a pass. |
+| `validate_gnn_spec.py` (pinned parser) | The document is well-formed GNN under the pinned revision, and the pinned parser and the local reader agree on sections, variables, model name, and `A`/`D`. The parser files are digest-verified before the document is parsed, and the pin's `tag` is resolved to its `commit` in the GNN object store (a `--gnn-root` checkout, or `--verify-tag-remote`); a tag that resolves elsewhere fails as `tag-commit-mismatch`. For an installed runtime the installer's recorded VCS commit is compared with the pin; an install without that metadata is reported as `unresolvable-offline` and leaves the run *not verified* (exit 2), never a pass. A `--gnn-root` directory with no git metadata is digest-verified only: its parser files must match the pin, but its revision is attested as unverified, not as the pinned Git revision. With `--verify-tag-remote`, a remote that cannot answer ends the run as *not run* (exit 2), never a pass. |
 
 Nothing above proves the model is scientifically adequate, that the book's
 numbers are correct beyond the asserted Eq. 15 posterior, or that a future
@@ -156,9 +129,8 @@ the [GNN downstream adoption guide](https://github.com/ActiveInferenceInstitute/
 (main branch; the link follows `main`, not the pinned `v5.3.0` revision, so it is
 not part of the pin). This repository uses **pattern D, structure-only declaration**, with
 the book's authored `A` and `D` declared alongside the structure: the document
-declares the model, no runtime code reads it, the chapter orchestrator owns the
-behavior, and a conformance test binds the two sides so editing either alone
-fails the suite. What that proves: the declared model is reviewable in one place
+declares the model. The chapter executable consumes its own arrays, and the
+local reader reads the document for conformance tests that compare the two. What that proves: the declared model is reviewable in one place
 and cannot drift from the implementation. Two sibling repositories show the other
 directions:
 

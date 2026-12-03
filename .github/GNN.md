@@ -3,16 +3,16 @@
 `gnn conformance (pinned)` is the display name of the `gnn-conformance` job in
 `.github/workflows/ci.yml`. It reads `specs/gnn-pin.json` — the canonical pin
 file, schema `gnn-importer-pin/v1` — which pins
-`ActiveInferenceInstitute/Generalized_Notation_Notation` at `v5.4.0`
-(`e2bba8ae2bb5c656558a59cfa5927229f3f4e436`). The job installs that commit
-into a Python 3.12 virtual environment and requires the installed
-`gnn.__version__` to equal the pinned tag without its `v`.
+`ActiveInferenceInstitute/Generalized_Notation_Notation` at `v5.4.1`
+(`1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91`). The job installs that commit
+into a Python 3.12 virtual environment with the parser dependencies.
 
 The job and the local arm are the same commands: the job installs the locked
 environment, then runs `./gate.sh gnn`, which provisions that pinned runtime
-under `$GATE_CACHE/gnn-runtime-<commit>`, runs the shared reader
-`<runtime>/bin/python -m gnn.importers check --repo . --require-pointer --workflow .github/workflows/ci.yml --job gnn-conformance`
-(pin discovery and validation, and this pointer), runs
+under `$GATE_CACHE/gnn-runtime-<commit>` and verifies the published bootstrap
+and release source manifest by SHA-256. The standalone reader verifies the
+installed Git origin and package bytes before checking the recorded pin, job,
+and pointer. The gate runs
 `uv run python scripts/validate_gnn_spec.py --gnn-runtime <runtime> --verify-tag-remote --json`,
 and re-runs `tests/test_gnn_spec.py` with `GNN_RUNTIME_PYTHON` set to the same
 interpreter. Setup in every job goes through

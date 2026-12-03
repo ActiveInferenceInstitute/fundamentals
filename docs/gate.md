@@ -22,7 +22,7 @@ never restates a command that runs elsewhere.
 | `validators` | the orchestrator-contract, provenance, book-topic, source-spine, and rendered-figure validators | `repository validators` |
 | `manuscript-check` | `uv run python scripts/render_manuscript.py --check` | `repository validators` |
 | `manuscript` | `uv run python scripts/render_manuscript.py` | local only (needs `pandoc` and `xelatex`) |
-| `gnn` | provision the pinned runtime, `python -m gnn.importers check` from it, `validate_gnn_spec.py`, then `tests/test_gnn_spec.py` with that runtime | `gnn conformance (pinned)` |
+| `gnn` | provision the pinned runtime, verify the release bootstrap and installed GNN, run `validate_gnn_spec.py`, then `tests/test_gnn_spec.py` with that runtime | `gnn conformance (pinned)` |
 | `all` | every arm above, in that order | — |
 
 There is no `types` arm: `pyproject.toml` configures no type checker, and adding
@@ -38,12 +38,13 @@ and its interpreter through the shared composite step
 installs the locked environment once with `uv sync --locked`, and then calls one
 arm. The gate exports `MPLBACKEND=Agg`, so the workflow does not repeat it.
 
-The `gnn` arm provisions the runtime for the commit named in `specs/gnn-pin.json`
-under `$GATE_CACHE/gnn-runtime-<commit>` and refuses a runtime whose
-`gnn.__version__` differs from the pinned tag. A pin bump therefore provisions a
-fresh runtime instead of reusing a stale one, and CI keeps the cache on the runner
-with `GATE_CACHE=${{ runner.temp }}/gate-cache`. Set `GNN_RUNTIME_PYTHON` to use
-an existing interpreter instead of provisioning.
+The `gnn` arm provisions the parser runtime for the commit named in
+`specs/gnn-pin.json` under `$GATE_CACHE/gnn-runtime-<commit>`. It verifies the
+release bootstrap and source manifest before admitting the installed Git origin
+and GNN package bytes. CI keeps the cache on the runner with
+`GATE_CACHE=${{ runner.temp }}/gate-cache`. Set `GNN_RUNTIME_PYTHON` to use
+an existing pinned interpreter. For offline runs, also supply the two [release
+files](gnn.md#commands) and a local tag checkout.
 
 ## Education contract
 

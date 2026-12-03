@@ -26,6 +26,8 @@
 #   GNN_RUNTIME_PYTHON      interpreter with the pinned GNN distribution installed;
 #                           when unset the gate provisions the pin into GATE_CACHE
 #   GNN_TAG_CHECKOUT       Git checkout with the verified upstream tag for offline use
+#   GNN_BOOTSTRAP          pre-fetched release bootstrap for offline use
+#   GNN_SOURCE_MANIFEST    pre-fetched release source manifest for offline use
 #
 # Every arm prints `gate: <arm> ok (S.mmms)`; those numbers are the ones recorded
 # in docs/gate.md. An arm that needs more than about ten minutes is not measured
@@ -91,41 +93,73 @@ provision_gnn_runtime() {
         return 0
     fi
 
-    local repo commit tag
-    read -r repo commit tag <<<"$(
+    local repo commit
+    read -r repo commit <<<"$(
         uv run python -c \
-            'import json, sys; pin = json.load(open(sys.argv[1])); print(pin["repository"], pin["commit"], pin["tag"])' \
+            'import json, sys; pin = json.load(open(sys.argv[1])); print(pin["repository"], pin["commit"])' \
             "$GNN_PIN"
     )"
 
     local runtime="$GATE_CACHE/gnn-runtime-${commit:0:12}"
-    if [[ ! -x "$runtime/bin/python" ]]; then
-        mkdir -p "$GATE_CACHE"
-        # The install follows the pin, so a pin bump provisions a fresh runtime
-        # instead of reusing a stale one.
-        uv venv --python 3.12 "$runtime" >/dev/null
-        uv pip install --python "$runtime/bin/python" \
-            "generalized-notation-notation @ git+${repo}@${commit}" >/dev/null
-    fi
-
-    local version expected
-    version="$("$runtime/bin/python" -c 'import gnn; print(gnn.__version__)')"
-    expected="${tag#v}"
-    if [[ "$version" != "$expected" ]]; then
-        echo "gate: pinned runtime reports gnn $version, pin names $expected" >&2
-        echo "gate: remove $runtime and re-run" >&2
-        return 1
+    if [[ ! -x "$runtime/bin/python" || ! -f "$runtime/.fundamentals-gnn-ready" ]]; then
+        mkdir -p "$GATE_CACHE" || return
+        uv venv --allow-existing --python 3.12 "$runtime" >/dev/null || return
+        # The validator verifies physical package paths. Copy the files into
+        # this runtime so UV_LINK_MODE=symlink cannot send imports elsewhere.
+        uv pip install --python "$runtime/bin/python" --link-mode=copy --no-deps \
+            "generalized-notation-notation @ git+${repo}@${commit}" \
+            'numpy>=2.0' 'defusedxml>=0.7.1' 'psutil>=5.8.0' 'pyyaml>=6.0' \
+            >/dev/null || return
+        touch "$runtime/.fundamentals-gnn-ready" || return
     fi
     printf '%s\n' "$runtime/bin/python"
+}
+
+check_gnn_importer() {
+    local runtime=$1 assets trusted bootstrap manifest
+    assets=https://raw.githubusercontent.com/ActiveInferenceInstitute/Generalized_Notation_Notation/2d8e29898f45cfbea367eb347f7f4a059b439b19
+    trusted=$GATE_CACHE/gnn-release-v5.4.1
+    bootstrap=${GNN_BOOTSTRAP:-$trusted/gnn_bootstrap.py}
+    manifest=${GNN_SOURCE_MANIFEST:-$trusted/v5.4.1-source-manifest.json}
+    mkdir -p "$trusted"
+    if [[ -z "${GNN_BOOTSTRAP:-}" ]]; then
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            "$assets/gnn_bootstrap.py" --output "$bootstrap"
+    fi
+    if [[ -z "${GNN_SOURCE_MANIFEST:-}" ]]; then
+        curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            "$assets/v5.4.1-source-manifest.json" --output "$manifest"
+    fi
+
+    # Verify the standalone reader before executing it or importing GNN.
+    "$runtime" -I - "$bootstrap" "$manifest" <<'PYTHON'
+import hashlib
+import sys
+from pathlib import Path
+from types import ModuleType
+
+bootstrap, manifest = (Path(arg).resolve() for arg in sys.argv[1:])
+code = bootstrap.read_bytes()
+if hashlib.sha256(code).hexdigest() != "e04e9114c860a622f26ee8d323ac44b77c6484f5a29bdc7654fb298a9b58c3b2":
+    raise SystemExit("gnn: bootstrap SHA-256 does not match the reviewed v5.4.1 release")
+reader = ModuleType("_fundamentals_gnn_bootstrap")
+reader.__file__ = str(bootstrap)
+sys.modules[reader.__name__] = reader
+exec(compile(code, str(bootstrap), "exec"), reader.__dict__)
+raise SystemExit(reader.main([
+    "check", "--repo", ".", "--require-pointer",
+    "--workflow", ".github/workflows/ci.yml", "--job", "gnn-conformance",
+    "--expected-tag", "v5.4.1", "--expected-commit", "1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91",
+    "--source-manifest", str(manifest),
+    "--source-manifest-sha256", "6b6063e2e97df281ea19c7027921f1cead905ce18bd5ba6fc8ef32e3c8276a0f",
+]))
+PYTHON
 }
 
 arm_gnn() {
     local runtime
     runtime="$(provision_gnn_runtime)"
-    # The shared reader owns pin discovery and validation and checks that
-    # .github/GNN.md names the pin file, the pinned revision, the workflow, and the job.
-    "$runtime" -m gnn.importers check --repo . --require-pointer \
-        --workflow .github/workflows/ci.yml --job gnn-conformance
+    check_gnn_importer "$runtime"
     uv run python scripts/validate_gnn_spec.py --gnn-runtime "$runtime" --verify-tag-remote --json
     # Without this the pinned-parser test skips instead of parsing.
     GNN_RUNTIME_PYTHON="$runtime" uv run pytest -q tests/test_gnn_spec.py

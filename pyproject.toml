@@ -44,11 +44,15 @@ dependencies = [
 notebooks = [
     "nbformat>=5.10",
     "jupyter>=1.0",
+    # 7.17.2 closes unsafe notebook export filenames (GHSA-pjvx-prjx-h659).
+    "nbconvert>=7.17.2",
     "ipywidgets>=8.0",
 ]
 interactive = [
     "ipywidgets>=8.0",
     "jupyter>=1.0",
+    # 7.17.2 closes unsafe notebook export filenames (GHSA-pjvx-prjx-h659).
+    "nbconvert>=7.17.2",
 ]
 dev = [
     "pytest>=7.0",

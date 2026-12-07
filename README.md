@@ -122,7 +122,8 @@ notes.
 One entry point runs everything CI runs, arm by arm. A job in
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) installs the locked
 environment and then calls one arm, so the command you run locally is the
-command CI runs.
+command CI runs. Hosted GitHub Actions is currently unavailable for the Institute's GitHub organization (billing lock), so workflows do not run on push or pull request. Run `./gate.sh all` (or the arms your change
+touches) locally on the exact commit; that output is the merge evidence.
 
 ```bash
 ./gate.sh --list            # print every available arm

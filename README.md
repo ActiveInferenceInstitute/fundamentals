@@ -454,7 +454,7 @@ Chapters 1-14 and Appendices A-D, and no Chapter 15.
 | File | Contents |
 |---|---|
 | [`weather_pomdp.gnn.md`](specs/weather_pomdp.gnn.md) | The Chapter 9 §9.1 weather model declared in Generalized Notation Notation: variables, connections, `A`/`D`, equations, and ontology annotations |
-| [`gnn-pin.json`](specs/gnn-pin.json) | The upstream parser revision the declaration was reviewed against (GNN v5.4.1, commit `1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91`) with the parser-file SHA-256 digests |
+| [`gnn-pin.json`](specs/gnn-pin.json) | The upstream parser revision the declaration was reviewed against (GNN v6.0.0, commit `574a43ed25670d52e1e6c0a8418ab25cb2f47041`) with the parser-file SHA-256 digests |
 
 [`tests/test_gnn_spec.py`](tests/test_gnn_spec.py) binds the declaration to the
 chapter's literals and to the book's Eq. 15 posterior;

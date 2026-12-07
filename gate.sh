@@ -117,10 +117,10 @@ provision_gnn_runtime() {
 
 check_gnn_importer() {
     local runtime=$1 assets trusted bootstrap manifest
-    assets=https://raw.githubusercontent.com/ActiveInferenceInstitute/Generalized_Notation_Notation/2d8e29898f45cfbea367eb347f7f4a059b439b19
-    trusted=$GATE_CACHE/gnn-release-v5.4.1
+    assets=https://raw.githubusercontent.com/ActiveInferenceInstitute/Generalized_Notation_Notation/e9fc507386259a6d04f45ae0e1e5991d0b0cec28
+    trusted=$GATE_CACHE/gnn-release-v6.0.0
     bootstrap=${GNN_BOOTSTRAP:-$trusted/gnn_bootstrap.py}
-    manifest=${GNN_SOURCE_MANIFEST:-$trusted/v5.4.1-source-manifest.json}
+    manifest=${GNN_SOURCE_MANIFEST:-$trusted/v6.0.0-source-manifest.json}
     mkdir -p "$trusted"
     if [[ -z "${GNN_BOOTSTRAP:-}" ]]; then
         curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
@@ -128,7 +128,7 @@ check_gnn_importer() {
     fi
     if [[ -z "${GNN_SOURCE_MANIFEST:-}" ]]; then
         curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-            "$assets/v5.4.1-source-manifest.json" --output "$manifest"
+            "$assets/v6.0.0-source-manifest.json" --output "$manifest"
     fi
 
     # Verify the standalone reader before executing it or importing GNN.
@@ -141,7 +141,7 @@ from types import ModuleType
 bootstrap, manifest = (Path(arg).resolve() for arg in sys.argv[1:])
 code = bootstrap.read_bytes()
 if hashlib.sha256(code).hexdigest() != "e04e9114c860a622f26ee8d323ac44b77c6484f5a29bdc7654fb298a9b58c3b2":
-    raise SystemExit("gnn: bootstrap SHA-256 does not match the reviewed v5.4.1 release")
+    raise SystemExit("gnn: bootstrap SHA-256 does not match the reviewed v6.0.0 release")
 reader = ModuleType("_fundamentals_gnn_bootstrap")
 reader.__file__ = str(bootstrap)
 sys.modules[reader.__name__] = reader
@@ -149,9 +149,9 @@ exec(compile(code, str(bootstrap), "exec"), reader.__dict__)
 raise SystemExit(reader.main([
     "check", "--repo", ".", "--require-pointer",
     "--workflow", ".github/workflows/ci.yml", "--job", "gnn-conformance",
-    "--expected-tag", "v5.4.1", "--expected-commit", "1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91",
+    "--expected-tag", "v6.0.0", "--expected-commit", "574a43ed25670d52e1e6c0a8418ab25cb2f47041",
     "--source-manifest", str(manifest),
-    "--source-manifest-sha256", "6b6063e2e97df281ea19c7027921f1cead905ce18bd5ba6fc8ef32e3c8276a0f",
+    "--source-manifest-sha256", "2913aceadb5d3396b718cef1f4185bd9e0eff4fd85c141167a4ec3cfbc1e5d03",
 ]))
 PYTHON
 }

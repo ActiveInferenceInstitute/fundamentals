@@ -17,7 +17,7 @@ commands, and exactly what each check proves.
 | Path | Role |
 |---|---|
 | [`specs/weather_pomdp.gnn.md`](../specs/weather_pomdp.gnn.md) | The GNN declaration: `A` (3×4 likelihood), `D` (uniform prior), the four declared variables, the equations, and the ontology annotations. Hand-authored; it is the canonical statement of the model's structure and parameters. |
-| [`specs/gnn-pin.json`](../specs/gnn-pin.json) | The pin record: upstream repository, tag `v5.4.1`, commit `1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91`, declared language version, recording date, and SHA-256 digests of the parser files the document was reviewed against. |
+| [`specs/gnn-pin.json`](../specs/gnn-pin.json) | The pin record: upstream repository, tag `v6.0.0`, commit `574a43ed25670d52e1e6c0a8418ab25cb2f47041`, declared language version, recording date, and SHA-256 digests of the parser files the document was reviewed against. |
 | [`src/active_inference/gnn_spec.py`](../src/active_inference/gnn_spec.py) | NumPy-backed reader independent of the upstream parser: sections, declared variables, `A`/`D` reshaped to the declared dimensions, `ModelParameters` scalars, and the pin. Not part of the package `__all__`. |
 | [`scripts/gnn_parser_probe.py`](../scripts/gnn_parser_probe.py) | The only module that imports the upstream `gnn` package; runs as a subprocess under the pinned revision. |
 | [`scripts/validate_gnn_spec.py`](../scripts/validate_gnn_spec.py) | The pinned-parser validator: materializes the pinned commit, verifies parser digests, and requires the pinned parser and the local reader to agree. |
@@ -67,7 +67,7 @@ fabricated.
 GNN_RUNTIME_PYTHON=/path/to/parser-runtime/bin/python \
 GNN_TAG_CHECKOUT=/path/to/Generalized_Notation_Notation \
 GNN_BOOTSTRAP=/path/to/gnn_bootstrap.py \
-GNN_SOURCE_MANIFEST=/path/to/v5.4.1-source-manifest.json \
+GNN_SOURCE_MANIFEST=/path/to/v6.0.0-source-manifest.json \
   ./gate.sh gnn
 
 # Validate with the pinned upstream parser from a GNN checkout
@@ -92,7 +92,7 @@ interpreter for the archive-based check. The GNN checkout's own `.venv` works
 if it has the parser dependencies.
 
 For the offline gate, prepare the installed runtime, the two files from the
-[GNN v5.4.1 release](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/releases/tag/v5.4.1),
+[GNN v6.0.0 release](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/releases/tag/v6.0.0),
 and the local GNN checkout in advance. The gate checks both release files
 against recorded SHA-256 digests. The runtime needs the pinned install's Git
 origin metadata, and the checkout must contain the release tag at the pinned
@@ -142,7 +142,7 @@ what a consumer executes.
 
 The patterns and pin discipline this adoption follows are documented upstream in
 the [GNN downstream adoption guide](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/blob/main/docs/gnn/integration/downstream_adoption.md)
-(main branch; the link follows `main`, not the pinned `v5.4.1` revision, so it is
+(main branch; the link follows `main`, not the pinned `v6.0.0` revision, so it is
 not part of the pin). This repository uses **pattern D, structure-only declaration**, with
 the book's authored `A` and `D` declared alongside the structure: the document
 declares the model. The chapter executable consumes its own arrays, and the

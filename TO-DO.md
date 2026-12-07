@@ -1,7 +1,7 @@
 # Documentation review TODO
 
 Date: 2026-08-02
-Last reviewed: 2026-08-02 (DOCS-DEEP pass, comprehensive extension); re-checked 2026-11-11 (Institute improvements pass 3); re-checked 2026-11-12 (estate to-do refresh at `eb64397`); updated 2026-11-19 (Education contract adoption across Chapters 1–14); pin references updated 2026-12-06 (GNN v5.4.1)
+Last reviewed: 2026-08-02 (DOCS-DEEP pass, comprehensive extension); re-checked 2026-11-11 (Institute improvements pass 3); re-checked 2026-11-12 (estate to-do refresh at `eb64397`); updated 2026-11-19 (Education contract adoption across Chapters 1–14); pin references updated 2026-12-06 (GNN v6.0.0)
 
 ## Education adoption pass (2026-11-19)
 
@@ -23,8 +23,8 @@ provisions or accepts a runtime at the pinned revision, runs
 parser digest and requires the pinned parser and the dependency-free reader in
 `active_inference.gnn_spec` to agree — and then runs `tests/test_gnn_spec.py`.
 The pin first moved to `v5.1.0` (`75c834bd8519dc7b5adc4d24f16bf393cfd1ecdf`),
-the release that ships `gnn.importers`; it now names `v5.4.1`
-(`1b21e17a2f0b70857d8dfbdd65ee5fe7f015ae91`, #54). The `gnn` arm runs the shared reader
+the release that ships `gnn.importers`; it now names `v6.0.0`
+(`574a43ed25670d52e1e6c0a8418ab25cb2f47041`, #58; v5.4.1 in #54). The `gnn` arm runs the shared reader
 (`python -m gnn.importers check --repo . --require-pointer`) before the deep
 validator. This repository still reads the pin with its own `load_pin` for the
 validator, the tests and the manuscript variables.
@@ -127,7 +127,7 @@ extras, docs-subfolders+manuscript), whose findings are folded in below.
 ## Open / deferred
 
 - **Retire the local `load_pin` in favor of `gnn.importers`.** The pin is at
-  v5.4.1 and the `gnn` arm runs the shared reader. `active_inference.gnn_spec.load_pin`
+  v6.0.0 and the `gnn` arm runs the shared reader. `active_inference.gnn_spec.load_pin`
   remains for the validator, `tests/test_gnn_spec.py` and `scripts/render_manuscript.py`;
   removing it means giving those three a bridge that runs in the pinned runtime, as
   the sibling repositories did. Unavailable or unverified runtime evidence must

@@ -58,7 +58,7 @@ artifacts:
 - path: output
   kind: data
   description: Generated figures, raw-data sidecars, and notebooks (gitignored, regenerable).
-- path: manuscript
+- path: docs/manuscript
   kind: doc
   description: Manuscript scaffold describing the companion's artifacts and evidence.
 - path: pyproject.toml

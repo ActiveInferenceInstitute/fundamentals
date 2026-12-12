@@ -48,7 +48,7 @@
 | `docs` | `doc` | Documentation hub, including the GNN adoption page and reference pages. |
 | `scripts` | `code` | Batch renderers and artifact validators, including the pinned GNN conformance validator. |
 | `output` | `data` | Generated figures, raw-data sidecars, and notebooks (gitignored, regenerable). |
-| `manuscript` | `doc` | Manuscript scaffold describing the companion's artifacts and evidence. |
+| `docs/manuscript` | `doc` | Manuscript scaffold describing the companion's artifacts and evidence. |
 | `pyproject.toml` | `code` | Python package config. |
 | `LICENSE` | `doc` | License. |
 

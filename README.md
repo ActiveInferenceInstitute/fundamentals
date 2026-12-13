@@ -144,6 +144,14 @@ and its measured wall time on a development host. `./gate.sh manuscript` writes
 the manuscript to `docs/_build/manuscript/`; see
 [`docs/manuscript/README.md`](docs/manuscript/README.md).
 
+The [five opening pages](docs/manuscript/README.md#read-the-five-opening-pages)
+connect two continuous sensor models with the declared weather example.
+[Follow the derivation](docs/manuscript/03_methods.md) to see why holding an
+observation fixed, predicting outcomes and varying a future state belief lead
+to different free-energy calculations. The
+[finite functions](docs/reference/core.md#corefree_energy_forms) report
+their terms separately and reject unsupported probability mass.
+
 The batch pipeline is documented for local use too:
 
 ```bash

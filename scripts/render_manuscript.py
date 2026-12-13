@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from html import escape
 import json
 import re
 import shutil
@@ -115,6 +116,34 @@ def _pyproject() -> dict[str, Any]:
     return tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
 
+def _weather():
+    """Load the pinned companion declaration beside these sources."""
+    from active_inference.gnn_spec import declared_arrays
+
+    return declared_arrays((REPO_ROOT / "specs/weather_pomdp.gnn.md").read_text(encoding="utf-8"))
+
+
+def _weather_variables() -> dict[str, str]:
+    """Bind the quantitative claims to the same laws as the generated plates."""
+    import numpy as np
+    from active_inference.core.free_energy_forms import (
+        finite_observed_vfe, finite_expected_free_energy, finite_generalized_future,
+    )
+
+    arrays = _weather()
+    A, d = arrays["A"], arrays["D"]
+    c = np.full(A.shape[0], 1 / A.shape[0])
+    joint = A[1] * d
+    q = joint / joint.sum()
+    return {
+        "HOT_EVIDENCE": f"{joint.sum():.4f}",
+        "CLOUDY_POSTERIOR": f"{q[1]:.4f}",
+        "OBSERVED_MINIMUM": f"{finite_observed_vfe(A, d, 1, q).total:.5f}",
+        "FORECAST_COST": f"{finite_expected_free_energy(A, d, c).total:.5f}",
+        "CANDIDATE_COST": f"{finite_generalized_future(A, d, c, q).total:.5f}",
+    }
+
+
 def compute_variables() -> dict[str, str]:
     """Return every manuscript variable recomputed from tracked repository state."""
 
@@ -136,6 +165,7 @@ def compute_variables() -> dict[str, str]:
     extras_topics = sorted(path for path in (REPO_ROOT / "extras").iterdir() if path.is_dir())
 
     return {
+        **(_weather_variables() if (_load_yaml(CONFIG_PATH).get("paper") or {}).get("frontmatter") else {}),
         "PACKAGE_NAME": str(project["name"]),
         "PACKAGE_VERSION": str(project["version"]),
         "REPOSITORY_SLUG": slug,
@@ -370,8 +400,7 @@ def bind_figures(text: str, registry: dict[str, dict[str, Any]]) -> str:
 
     The authored block names the label and image; the alternative text and the
     caption come from the registry so neither is a second hand-maintained copy.
-    A trailing full stop is dropped from the caption because pandoc-crossref
-    appends one.
+    Keep punctuation from the registry in both formats.
     """
 
     def replace(match: re.Match[str]) -> str:
@@ -382,7 +411,7 @@ def bind_figures(text: str, registry: dict[str, dict[str, Any]]) -> str:
         assert image is not None  # validated before assembly
         metadata = entry.get("metadata") if isinstance(entry.get("metadata"), dict) else {}
         alt = str(entry.get("alt_text") or metadata.get("alt_text", ""))
-        caption = str(entry["caption"]).strip().rstrip(".")
+        caption = str(entry["caption"]).strip()
         attrs = image.group("attrs") or ""
         image_line = f"![{alt}]({image.group('path')})"
         if attrs:
@@ -489,8 +518,9 @@ def _pandoc_command(
         "markdown+tex_math_dollars+pipe_tables",
         "--standalone",
         "--number-sections",
-        "--toc",
-        "--toc-depth=2",
+        *([] if paper.get("frontmatter") else ["--toc", "--toc-depth=2"]),
+        "--syntax-highlighting=none",
+        "--fail-if-warnings",
         f"--resource-path={MANUSCRIPT_DIR}:{REPO_ROOT}",
         "--metadata",
         f"title={paper.get('title', 'Manuscript')}",
@@ -517,14 +547,18 @@ def _pandoc_command(
     bib_path = REPO_ROOT / str(bibliography.get("references_path", "docs/manuscript/references.bib"))
     command += ["--bibliography", str(bib_path)]
 
-    command += ["--filter", "pandoc-crossref"]
-    if header is not None:
+    # Process citations after cross-references in both outputs. Direct Pandoc
+    # PDF builds with natbib alone do not run a separate bibliography processor.
+    command += ["--filter", "pandoc-crossref", "--citeproc"]
+    if header is not None and fmt == "pdf":
         command += ["--include-in-header", str(header)]
 
     if fmt == "pdf":
-        command += ["--pdf-engine=xelatex", "--natbib"]
+        command += ["--pdf-engine=xelatex"]
     else:
-        command += ["--citeproc", "--embed-resources"]
+        command += ["--embed-resources"]
+        if paper.get("frontmatter"):
+            command += ["--css", str(MANUSCRIPT_DIR / "print.css")]
     command += ["--output", str(output)]
     return command
 
@@ -537,6 +571,78 @@ def _slug(config: dict[str, Any]) -> str:
     return slug or "manuscript"
 
 
+PAGES = ("weather", "linear", "inverse", "observed", "future")
+
+
+def opening_pages(config: dict[str, Any], sources: list[Source]) -> tuple[str, ...]:
+    """Bind the ordered opening panels to section, producer and figure names."""
+    paper = config.get("paper") or {}
+    if "frontmatter" not in paper and "cover" not in paper:
+        if any(s.label in PAGES for s in sources):
+            raise ContractError("opening sections require a cover and frontmatter")
+        return ()  # A plain manuscript does not declare any opening material.
+    first = sources[:len(PAGES)]
+    if (not isinstance(paper.get("cover"), dict) or len(first) != len(PAGES)
+            or paper.get("frontmatter") != [s.path.name for s in first[1:]]
+            or (paper.get("cover") or {}).get("image") != "manuscript/weather.png"):
+        raise ContractError("cover or frontmatter order differs from admitted sections")
+    for source, page in zip(first, PAGES, strict=True):
+        targets = [image.group("path") for image in IMAGE_RE.finditer(source.text)]
+        if source.label != page or targets != [f"../../output/figures/manuscript/{page}.png"]:
+            raise ContractError(f"{page} needs its own opening section and one matching figure")
+    return PAGES
+
+
+def generate_opening(pages: tuple[str, ...]) -> dict[str, str]:
+    """Rebuild only the publication graphics. Historical chapter assets stay intact."""
+    from active_inference.visualizations.manuscript import plot_companion_page
+
+    arrays = _weather()
+    hashes = {}
+    for name in pages:
+        path = REGISTRY_PATH.parent / "manuscript" / f"{name}.png"
+        plot_companion_page(
+            name, arrays["A"], arrays["D"], save_path=path,
+            data_root=REPO_ROOT / "output" / "data" / "manuscript",
+        )
+        hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
+
+
+def _source_links(text: str, slug: str) -> str:
+    """Keep authored source links usable outside the repository tree."""
+    def link(match: re.Match[str]) -> str:
+        """Rewrite only verified file links in the rendered text."""
+        target = (MANUSCRIPT_DIR / match.group(1)).resolve()
+        if not target.is_relative_to(REPO_ROOT) or not target.is_file():
+            raise ContractError(f"missing repository link target: {match.group(1)}")
+        return f"](https://github.com/{slug}/blob/main/{target.relative_to(REPO_ROOT).as_posix()})"
+
+    return re.sub(r"\]\((\.\./[^()\s]+\.(?:md|py))\)", link, text)
+
+
+def _compose(sections: list[str], sources: list[Source], count: int) -> str:
+    """Keep all references in one Pandoc pass with the contents after the comparisons."""
+    if not count:
+        return "\n\n".join(sections)
+    boundary = "\n\n\\clearpage\n\n"
+    front = [
+        text.replace(f"{{#sec:{source.label}}}", f"{{#sec:{source.label} .unnumbered .unlisted}}", 1)
+        for text, source in zip(sections[:count], sources[:count], strict=True)
+    ]
+    # Pandoc's LaTeX writer emits a native table of contents. The HTML edition
+    # uses links to the same admitted body headings without duplicating the list.
+    links = "\n".join(
+        f'<li><a href="#sec:{s.label}">{escape(s.heading)}</a></li>' for s in sources[count:]
+    )
+    contents = (
+        "```{=latex}\n\\setcounter{tocdepth}{2}\n\\tableofcontents\n```\n\n"
+        '```{=html}\n<nav id="TOC" aria-label="Contents"><strong>Contents</strong>\n<ul>'
+        + links + '</ul></nav>\n```\n'
+    )
+    return boundary.join([*front, contents, "\n\n".join(sections[count:])])
+
+
 def build(check: bool) -> dict[str, Any]:
     """Validate the manuscript surfaces and, unless ``check``, render them."""
 
@@ -546,6 +652,8 @@ def build(check: bool) -> dict[str, Any]:
 
     declared = load_variables()
     variables = verify_variables(declared, _used_tokens(sources))
+    pages = opening_pages(config, sources)
+    opening = generate_opening(pages) if pages else {}
     figures = validate_figures(sources)
     citations, unused_bib_keys = validate_bibliography(config, sources)
 
@@ -562,6 +670,7 @@ def build(check: bool) -> dict[str, Any]:
         ],
         "variables": variables,
         "figures": sorted(figures),
+        "opening_sha256": opening,
         "citations": citations,
         "unused_bibliography_keys": unused_bib_keys,
         "formats": formats,
@@ -581,13 +690,15 @@ def build(check: bool) -> dict[str, Any]:
     build_dir.mkdir(parents=True, exist_ok=True)
     # Substitute every declared token, bind each figure's registry alternative,
     # then join the sections in admitted order.
-    combined_text = "\n\n".join(
+    sections = [
         bind_figures(
-            TOKEN_RE.sub(lambda match: variables[match.group(1)], source.text), figures
+            TOKEN_RE.sub(lambda match: variables[match.group(1)],
+                         _source_links(source.text, variables.get("REPOSITORY_SLUG", ""))), figures
         ).rstrip()
         + "\n"
         for source in sources
-    )
+    ]
+    combined_text = _compose(sections, sources, len(pages))
     slug = _slug(config)
 
     with tempfile.TemporaryDirectory(prefix="fundamentals-manuscript-") as directory:

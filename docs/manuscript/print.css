@@ -1,0 +1,12 @@
+body { margin: 2rem auto; padding: 0 1rem; max-width: 48rem; font: 1.125rem/1.55 Georgia, serif; color: #171717; background: white; }
+h1, h2, h3, nav, header { font-family: system-ui, sans-serif; line-height: 1.25; }
+h1 { margin-top: 2em; border-top: 2px solid #a50f0f; padding-top: .6em; }
+a { color: #930b0b; text-underline-offset: .2em; }
+a:focus-visible { outline: 2px solid #161616; }
+img { display: block; margin: auto; max-width: 100%; height: auto; }
+figure { margin: 1.5em 0; break-inside: avoid; }
+figcaption { font-size: .93em; margin-top: .8em; }
+td, th { text-align: left; padding: .4em; border-bottom: 1px solid #ccc; }
+code, pre, a { overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 1em; }
+nav { margin-top: 2em; line-height: 1.75; }

@@ -6,6 +6,13 @@ paper:
   subtitle: "Reproducing textbook methods with executable Python examples and verified artifacts"
   version: "0.1.0"
   date: ""
+  cover:
+    image: "manuscript/weather.png"
+  frontmatter:
+    - 00_01_linear.md
+    - 00_02_inverse.md
+    - 00_03_observed.md
+    - 00_04_future.md
 
 authors:
   - name: "Daniel Ari Friedman"

@@ -1,9 +1,15 @@
 # `active_inference.visualizations` — module reference
 
-Reusable figure helpers for the chapter orchestrators. Three modules: static
-plots, interactive sliders, and matplotlib animations. Every function accepts
+Reusable figure helpers for the chapter orchestrators. The library includes static
+plots, interactive sliders, publication pages and Matplotlib animations. Every function accepts
 an optional `ax` (for composition) and an optional `save_path` (for headless
 rendering).
+
+## `visualizations.manuscript`
+
+| Function | Purpose |
+| --- | --- |
+| `plot_companion_page(page, A, prior, *, ax=None, save_path=None, data_root=None, show=False)` | Render a print comparison for `weather`, `linear`, `inverse`, `observed`, or `future` using the declared weather order and Chapter 1 grids. |
 
 ## `visualizations.plotting`
 

@@ -86,3 +86,34 @@ class TestRequiredCrossReferenceResolver:
         assert receipt["outputs"] == []
         assert not (build / "fixture.html").exists()
         assert not marker.exists()
+
+
+class TestManuscriptOpening:
+    def test_two_formats_use_one_citation_filter(self, manuscript, tmp_path):
+        renderer, _, _ = manuscript
+        for fmt in ("html","pdf"):
+            command = renderer._pandoc_command(
+                combined=tmp_path/"source.md",output=tmp_path/f"result.{fmt}",
+                fmt=fmt,config={"paper":{"title":"Study"}},header=tmp_path/"header.tex",
+            )
+            assert command.index("pandoc-crossref") < command.index("--citeproc")
+            assert "--natbib" not in command
+            assert ("--include-in-header" in command) == (fmt=="pdf")
+
+    def test_misordered_page_or_image_fails(self, manuscript):
+        renderer, _, _ = manuscript
+        names=list(renderer.PAGES)
+        sections=[
+            renderer.Source(
+                path=Path(f"{name}.md"), label=name, heading=name,
+                text=f"![](../../output/figures/manuscript/{name}.png)",
+            )
+            for name in names
+        ]
+        config={"paper":{"frontmatter":[s.path.name for s in sections[1:]],"cover":{"image":"manuscript/weather.png"}}}
+        assert renderer.opening_pages(config,sections)==renderer.PAGES
+        with pytest.raises(renderer.ContractError,match="order"):
+            renderer.opening_pages(config,sections[::-1])
+        sections[-1] = renderer.Source(path=sections[-1].path,label=names[-1],heading="Future",text=sections[0].text)
+        with pytest.raises(renderer.ContractError,match="matching figure"):
+            renderer.opening_pages(config,sections)

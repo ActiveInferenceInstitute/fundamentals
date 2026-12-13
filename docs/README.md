@@ -130,3 +130,11 @@ to the codebase.
 ## Manuscript
 
 - [Manuscript sources and rendering](manuscript/README.md)
+
+## How does a hand calculation map onto the companion code?
+
+Take a worked update from the [companion methods](manuscript/03_methods.md) and write
+down the state and observation axes. Use the
+[artifact guide](manuscript/04_artifacts_and_evidence.md) to locate the matching
+example. Compare the normalization constant as well as the posterior so a shared
+scaling error remains visible.

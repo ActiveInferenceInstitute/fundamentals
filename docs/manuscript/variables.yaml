@@ -39,3 +39,18 @@ variables:
   GNN_PIN_LANGUAGE_VERSION:
     value: "GNN v1.1"
     source: "specs/gnn-pin.json language_version"
+  HOT_EVIDENCE:
+    value: "0.2075"
+    source: "specs/weather_pomdp.gnn.md via scripts/render_manuscript.py::_weather_variables"
+  CLOUDY_POSTERIOR:
+    value: "0.3976"
+    source: "specs/weather_pomdp.gnn.md via scripts/render_manuscript.py::_weather_variables"
+  OBSERVED_MINIMUM:
+    value: "1.57262"
+    source: "specs/weather_pomdp.gnn.md via scripts/render_manuscript.py::_weather_variables"
+  FORECAST_COST:
+    value: "0.87554"
+    source: "specs/weather_pomdp.gnn.md via scripts/render_manuscript.py::_weather_variables"
+  CANDIDATE_COST:
+    value: "1.07321"
+    source: "specs/weather_pomdp.gnn.md via scripts/render_manuscript.py::_weather_variables"

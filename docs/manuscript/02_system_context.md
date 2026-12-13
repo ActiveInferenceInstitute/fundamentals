@@ -4,15 +4,6 @@
 
 The companion is the `{{PACKAGE_NAME}}` package (version `{{PACKAGE_VERSION}}`) in `{{REPOSITORY_SLUG}}`: an open-source Python implementation of the textbook's algorithms, with thin orchestrators that render figures and raw-data sidecars, and validators that check the rendered artifacts. {{CHAPTER_SCRIPT_COUNT}} chapter orchestrators call the `active_inference` library; none of them re-derives the mathematics inline.
 
-## Source Surfaces
-
-- `chapters/`
-- `src/active_inference/`
-- `scripts/`
-- `tests/`
-- `docs/`
-- `output/`
-
 ## GNN Declaration Boundary
 
 The Chapter 9 weather model is declared once as Generalized Notation Notation under `specs/`, recorded against the `{{GNN_PIN_SCHEMA}}` pin schema. The pin names upstream tag `{{GNN_PIN_TAG}}`, commit `{{GNN_PIN_COMMIT}}`, and declared language version `{{GNN_PIN_LANGUAGE_VERSION}}`; `scripts/validate_gnn_spec.py` digest-verifies the installed parser files against that record before parsing. A pin names the reviewed revision, not what a future consumer executes.

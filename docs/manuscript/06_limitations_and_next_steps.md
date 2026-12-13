@@ -1,20 +1,15 @@
 # Limitations and Next Steps {#sec:limitations_next_steps}
 
-## Current Limitations
+## What the studies establish
 
-- The two worked examples are synthetic and demonstrate inference behavior under their declared models. They do not measure performance on external datasets.
-- It cites a two-figure sample of the generated media rather than the full figure inventory. Every cited figure is registered and bound to its producer; the rest remain documented in `output/figures/`.
-- It avoids quantitative claims that are not bound to tests, source ledgers, or generated outputs.
-- The PDF path needs `pandoc` and `xelatex` on `PATH`; the `manuscript` gate arm names whichever is absent instead of producing partial output.
+All observations and latent states are synthetic. The Gaussian and quadratic sensors test how an observation model affects inference. The weather declaration supplies a likelihood and prior, with no actions or learned parameters. The prospective comparison fixes an illustrative forecast and uniform preferences. It cannot identify a preferred real-world action.
 
-## Next Steps
+The path in [@fig:future_term] probes a single direction in the simplex. Its left endpoint matches expected free energy by substitution. That equality establishes neither global optimality nor equivalence of the complete objectives. The distinction also applies to the scalar teaching helpers, whose caller supplies the terms.
 
-1. Extend the source-backed comparison as additional worked examples are audited into tests.
-2. Declare further manuscript variables when new prose needs run-derived numbers; the producer in `scripts/render_manuscript.py` must compute them from tracked state.
-3. Add verified bibliography entries as the manuscript cites additional methods.
-4. Add figures only after their producers write stable files under `output/figures/`, and register each one with a caption and alternative text.
-5. Inspect the rendered HTML and PDF before release work; the render receipt records what was built.
+## Experiments to extend the comparison
 
-## Boundary Note
+1. Alter the noise variance and compare the linear posterior against its conjugate solution. Expand the integration range before interpreting a discrepancy near a boundary.
+2. Break the sign symmetry with a skewed prior. Check the posterior probability on each half of the grid, then compare the mean with the modes.
+3. Give the weather agent explicit action-dependent transitions and evaluate a common preference law under each forecast. A policy comparison requires this additional model structure.
 
-The textbook itself is not open source; manuscript prose must describe the companion implementation and validation without reproducing protected book content.
+The companion documents its own calculations. The separate textbook remains the source for its published exercises.

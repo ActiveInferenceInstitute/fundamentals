@@ -1,20 +1,11 @@
 # Supplemental Source Surface {#sec:source_surface}
 
-This supplement records the first source surfaces to inspect before expanding the manuscript.
-
-| Surface | Role |
+| Question | Verifiable inputs |
 |---|---|
-| `chapters/` | Source directory to inspect before turning prose into claims. |
-| `src/active_inference/` | Source directory to inspect before turning prose into claims. |
-| `scripts/` | Source directory to inspect before turning prose into claims. |
-| `tests/` | Source directory to inspect before turning prose into claims. |
-| `docs/` | Source directory to inspect before turning prose into claims. |
-| `output/` | Source directory to inspect before turning prose into claims. |
+| Which probability generated the cue? | `specs/weather_pomdp.gnn.md` declares the weather likelihood and state prior. `tests/test_gnn_spec.py` compares these with the chapter code. |
+| Why can the posterior have two modes? | `chapters/chapter_01/04_inverse_problem.py` specifies the quadratic response. `src/active_inference/core/inference.py` normalizes the density on a grid. |
+| Which energy was computed? | `src/active_inference/core/free_energy_forms.py` exposes the three finite calculations. `tests/core/test_free_energy_forms.py` checks their identities and support. |
+| Where are the graphics drawn? | `src/active_inference/visualizations/manuscript.py` calls the model primitives. The figure registry supplies the alternative text and captions. |
+| Which claims are bound to this build? | The render receipt records the admitted sections, resolved variables, figure hashes, bibliography keys, and final document checksums. |
 
-## Expansion Checklist
-
-- Confirm which files are authored source and which are generated.
-- Confirm which commands reproduce the current outputs.
-- Confirm which values should become manuscript variables.
-- Confirm which external references need verified BibTeX entries.
-- Confirm whether any private material must be summarized rather than quoted or copied.
+Start from a claim, reproduce its numeric check, then inspect the graphic at manuscript scale. The two checks answer different questions.

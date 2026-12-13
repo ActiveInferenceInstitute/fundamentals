@@ -95,7 +95,10 @@ from .unified import (
     plot_recognition_dynamics,
 )
 
+from .manuscript import plot_companion_page
+
 __all__ = [
+    "plot_companion_page",
     "plot_prior_likelihood_posterior",
     "plot_generating_function",
     "plot_likelihood_ridge",

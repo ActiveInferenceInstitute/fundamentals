@@ -1,0 +1,34 @@
+{
+  "schema": "aii-host-skill-bundle/v1",
+  "host_repository": "ActiveInferenceInstitute/fundamentals",
+  "host_baseline": "2a32df641b83828e17e22dbf9933a4223175feeb",
+  "skills_source": {
+    "repository": "ActiveInferenceInstitute/aii-active-inference-skills",
+    "commit": "a51b4323f4aab07011948cb223203b9410a256e5"
+  },
+  "selected_ids": [
+    "aii-choose-learning-path"
+  ],
+  "selection": {
+    "repository": "ActiveInferenceInstitute/fundamentals",
+    "revision": "e409b2e30bcf0a4f3530489fd50a6b91c089e0ec",
+    "url": "https://github.com/ActiveInferenceInstitute/fundamentals/blob/e409b2e30bcf0a4f3530489fd50a6b91c089e0ec/chapters/README.md",
+    "direct_skills": [
+      "aii-choose-learning-path"
+    ],
+    "prerequisite_skills": [],
+    "routes": [
+      {
+        "route_id": "repo-1186502930",
+        "revision": "e409b2e30bcf0a4f3530489fd50a6b91c089e0ec",
+        "url": "https://github.com/ActiveInferenceInstitute/fundamentals/blob/e409b2e30bcf0a4f3530489fd50a6b91c089e0ec/chapters/README.md",
+        "runtime": null,
+        "skills": [
+          "aii-choose-learning-path"
+        ],
+        "qualification": "reference",
+        "run_ids": []
+      }
+    ]
+  }
+}

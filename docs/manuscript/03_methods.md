@@ -22,7 +22,7 @@ $$
 
 Here $I_d(S;O)=H(r)-\sum_s d_s H_s$ under $d_sA_{os}$. Subtracting information gain again from risk plus ambiguity would count it twice. With uniform preferences the expected preference cost is constant. In that special case, any difference between sensors at the same forecast reflects information gain.
 
-**Generalized free energy.** When unobserved outcomes are latent variables, one conditional future term in the discrete formulation of Parr and Friston [@parr2019, eqs. 19–20] is
+**Generalized free energy.** When unobserved outcomes are latent variables, one conditional future term in the discrete formulation [@parr2019, eqs. 19–20] is
 
 $$
  J(q;d)=D_{\mathrm{KL}}(q\Vert d)
@@ -46,8 +46,3 @@ The manuscript binds chapters, scripts, source-spine validators, rendered figure
 For the linear sensor, the posterior precision is the prior precision plus the squared slope divided by the observation variance. The numerical posterior mean and variance agree with this conjugate calculation on the chosen grid. For the even sensor, compare the density vector with its reversal. The symmetry test detects a sign error that checking total mass alone would miss.
 
 A second check holds outcome preferences and the forecast uniform over two categories. A noiseless identity channel yields zero risk and zero ambiguity. A channel whose columns both equal the outcome preference retains zero risk but has ambiguity $\log 2$. This isolates the information contribution even when the two channels predict the same outcome frequencies.
-
-
-## Template Compliance
-
-Each section has one labelled H1, no unresolved citations, and no undeclared token. The manuscript follows the shared template conventions for Pandoc citations, `pandoc-crossref` labels, and a thin `99_references.md`; the render path itself is this repository's own `scripts/render_manuscript.py`, invoked by the `manuscript` arm of `gate.sh`.

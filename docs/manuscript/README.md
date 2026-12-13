@@ -12,6 +12,18 @@ The directory previously rendered only through a sibling template checkout. It
 now carries its own render path, its own declared variables, and its own figure
 registry, so it builds from this checkout alone.
 
+## Read the five opening pages
+
+| Page | Question |
+| --- | --- |
+| [Weather](00_00_weather.md) | Which state best explains a hot observation? |
+| [Linear sensor](00_01_linear.md) | How does precision change the compromise between prior and likelihood? |
+| [Quadratic sensor](00_02_inverse.md) | When does a posterior mean hide the supported states? |
+| [Observed cost](00_03_observed.md) | What does retaining the prior cost in nats? |
+| [Future term](00_04_future.md) | When does a generalized future contribution equal predictive expected free energy? |
+
+The [methods](03_methods.md) derive each calculation. The [source map](S01_source_surface.md) points to its executable evidence. The source build generates print graphics under `output/figures/manuscript/` without changing historical chapter images. Use `uv run python scripts/run_all_figures.py --manuscript-only` to refresh the panels without rendering the paper.
+
 ## File Inventory
 
 - `config.yaml` - title, authors, bibliography, and enabled render formats
@@ -42,6 +54,8 @@ inspect before turning prose into claims.
 # validate and render every format enabled in config.yaml
 ./gate.sh manuscript
 ```
+
+The data for each panel are saved as paired NPZ and JSON files in `output/data/manuscript/`. Validate them with `uv run python scripts/validate_raw_data_exports.py --root output/data/manuscript --chapters 1 9`.
 
 Both commands run `scripts/render_manuscript.py`; the second writes the HTML, the
 PDF, and a render receipt under `docs/_build/manuscript/`. The repository gate is

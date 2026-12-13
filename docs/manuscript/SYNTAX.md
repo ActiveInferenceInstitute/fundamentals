@@ -19,6 +19,11 @@ correctly in HTML or PDF.
 
 | File | H1 | Label |
 |---|---|---|
+| `00_00_weather.md` | A weather cue changes the state estimate | `{#sec:weather}` |
+| `00_01_linear.md` | One cue, one posterior mode | `{#sec:linear}` |
+| `00_02_inverse.md` | Two states can explain the same measurement | `{#sec:inverse}` |
+| `00_03_observed.md` | What is the cost of retaining the prior? | `{#sec:observed}` |
+| `00_04_future.md` | How does the candidate affect a future term? | `{#sec:future}` |
 | `00_abstract.md` | Abstract | `{#sec:abstract}` |
 | `01_introduction.md` | Introduction | `{#sec:introduction}` |
 | `02_system_context.md` | System Context | `{#sec:system_context}` |
@@ -29,6 +34,8 @@ correctly in HTML or PDF.
 | `S01_source_surface.md` | Supplemental Source Surface | `{#sec:source_surface}` |
 | `98_symbols_glossary.md` | Symbols and Glossary | `{#sec:symbols_glossary}` |
 | `99_references.md` | References | `{#sec:references}` |
+
+The weather cover and four declared frontmatter sections come before the contents. Each contains a registered figure, and the renderer checks their order before generating the five graphics.
 
 Admitted order is main sections (`00_`–`89_`), then supplements (`S01_`), then
 back matter (`90_`–`99_`). Every section file must contain exactly one H1 and
@@ -51,11 +58,11 @@ the registry supplies the alternative text and the caption, so neither is a
 second hand-maintained copy:
 
 ```markdown
-::: {#fig:example}
-![](../../output/figures/chapter_01/03_bayes_three_panel.png){width=85%}
+::: {#fig:hot_update}
+![](../../output/figures/manuscript/weather.png){width=96%}
 :::
 
-Cross-reference it as @fig:example.
+Cross-reference it as @fig:hot_update.
 ```
 
 Rules enforced by the renderer:
@@ -63,7 +70,7 @@ Rules enforced by the renderer:
 1. Every image sits inside a `::: {#fig:label}` block, and the block holds only
    that image. Author the brackets empty.
 2. The block's label must be a key in `figure_registry.json`, and the path must
-   equal `../output/figures/<filename>` for that entry.
+   equal `../../output/figures/<filename>` for that entry.
 3. Every registry entry must name a `label`, `filename`, `generated_by`,
    `caption`, and `alt_text`; the file must exist, the producer must exist, and
    `alt_text` must describe the figure rather than repeat the caption.

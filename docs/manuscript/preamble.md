@@ -13,5 +13,10 @@ Keep it minimal until the manuscript needs additional math, table, or figure sup
 \usepackage{array}
 \usepackage{hyperref}
 \usepackage[capitalise,noabbrev]{cleveref}
-\usepackage{natbib}
+\usepackage{float}
+\floatplacement{figure}{H}
+\geometry{margin=0.8in}
+\definecolor{CompanionRed}{HTML}{990F0F}
+\hypersetup{colorlinks=true,linkcolor=CompanionRed,urlcolor=CompanionRed,citecolor=CompanionRed}
+\setlength{\emergencystretch}{2em}
 ```

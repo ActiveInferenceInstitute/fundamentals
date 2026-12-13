@@ -42,6 +42,8 @@ def parse_args() -> argparse.Namespace:
     """Parse command-line options for this executable entry point."""
     discovered_chapters = [entry.number for entry in discover_chapters()]
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--manuscript-only", action="store_true",
+                   help="regenerate and validate the registered print figures only")
     p.add_argument("--chapters", nargs="+", type=int,
                    default=discovered_chapters,
                    choices=discovered_chapters)
@@ -134,6 +136,9 @@ def run(script: Path) -> int:
 def main() -> int:
     """Run this repository command-line tool and return its exit status."""
     args = parse_args()
+    if args.manuscript_only:
+        producer = REPO_ROOT / "scripts" / "render_manuscript.py"
+        return subprocess.call([sys.executable, str(producer), "--check"])
     if args.clean and OUTPUT_DIR.exists():
         removed = clean_output_dir(OUTPUT_DIR)
         print(f"Cleaned {removed} generated artifacts from {OUTPUT_DIR}")

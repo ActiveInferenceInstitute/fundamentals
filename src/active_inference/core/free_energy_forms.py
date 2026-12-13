@@ -75,12 +75,147 @@ class FreeEnergyForm:
         return np.array([self.terms[name] for name in names], dtype=float)
 
 
+def _channel(value: np.ndarray) -> np.ndarray:
+    """Admit a categorical likelihood, with outcomes in rows."""
+    channel = np.asarray(value, dtype=float)
+    if (channel.ndim != 2 or not channel.size or not np.isfinite(channel).all()
+            or np.any((channel < 0) | (channel > 1))
+            or not np.allclose(channel.sum(axis=0), 1.0, rtol=0.0, atol=1e-12)):
+        raise ValueError("A must be an outcome-by-state column-stochastic matrix")
+    return channel
+
+
+def _law(value: np.ndarray, size: int, name: str) -> np.ndarray:
+    """Require a probability law, as opposed to utilities or log weights."""
+    p = _finite_vector(name, value)
+    if (p.size != size or np.any((p < 0) | (p > 1))
+            or not np.isclose(p.sum(), 1.0, rtol=0.0, atol=1e-12)):
+        raise ValueError(f"{name} must be a normalized probability vector of length {size}")
+    return p
+
+
+def _finite_kl(p: np.ndarray, q: np.ndarray) -> float:
+    """Compute D(p||q) without taking ratios or evaluating log zero."""
+    positive = p > 0
+    if np.any(q[positive] == 0):
+        raise ValueError("infinite KL divergence outside the reference support")
+    return float(p[positive] @ (np.log(p[positive]) - np.log(q[positive])))
+
+
+def finite_observed_vfe(
+    A: np.ndarray, prior: np.ndarray, observation: int, belief: np.ndarray
+) -> FreeEnergyForm:
+    """Score a belief against a fixed observation in a categorical model.
+
+    Parameters
+    ----------
+    A : ndarray
+        Likelihood with one probability column per state.
+    prior, belief : ndarray
+        Normalized prior and candidate state distributions.
+    observation : int
+        Row index of the observed outcome.
+
+    Returns
+    -------
+    FreeEnergyForm
+        Complexity plus negative accuracy, in nats. An impossible observation
+        or a belief outside the joint support raises ValueError. The finite
+        result type cannot represent an infinite objective.
+    """
+    channel = _channel(A)
+    if (not isinstance(observation, (int, np.integer)) or isinstance(observation, bool)
+            or not 0 <= observation < channel.shape[0]):
+        raise ValueError("observation must index a likelihood row")
+    d = _law(prior, channel.shape[1], "prior")
+    q = _law(belief, channel.shape[1], "belief")
+    likelihood = channel[observation]
+    if not np.any((likelihood > 0) & (d > 0)):
+        raise ValueError("impossible observation under this model")
+    active = q > 0
+    if np.any(likelihood[active] == 0):
+        raise ValueError("infinite VFE outside the likelihood support")
+    complexity = _finite_kl(q, d)
+    inaccuracy = -float(q[active] @ np.log(likelihood[active]))
+    return FreeEnergyForm("observed_vfe", complexity + inaccuracy,
+                          {"complexity": complexity, "negative_accuracy": inaccuracy})
+
+
+def finite_expected_free_energy(
+    A: np.ndarray, prediction: np.ndarray, preference: np.ndarray
+) -> FreeEnergyForm:
+    """Compute predictive risk plus ambiguity at one future epoch.
+
+    Parameters
+    ----------
+    A : ndarray
+        Column-stochastic outcome likelihood.
+    prediction : ndarray
+        Forecast state law for the chosen policy.
+    preference : ndarray
+        Normalized outcome preferences, with support covering the forecast.
+
+    Returns
+    -------
+    FreeEnergyForm
+        KL of forecast outcomes to preferences plus expected conditional
+        entropy, in nats. Information gain is implicit in this identity.
+    """
+    channel = _channel(A)
+    forecast = _law(prediction, channel.shape[1], "prediction")
+    target = _law(preference, channel.shape[0], "preference")
+    # A strictly positive product can round to zero. Test support before multiplying.
+    if np.any(channel[target == 0][:, forecast > 0] > 0):
+        raise ValueError("infinite risk outside the preference support")
+    risk = _finite_kl(channel @ forecast, target)
+    logs = np.log(channel, out=np.zeros_like(channel), where=channel > 0)
+    ambiguity = -float(np.sum(channel * logs, axis=0) @ forecast)
+    return FreeEnergyForm("predictive_efe", risk + ambiguity,
+                          {"risk": risk, "ambiguity": ambiguity})
+
+
+def finite_generalized_future(
+    A: np.ndarray, prediction: np.ndarray, preference: np.ndarray, candidate: np.ndarray
+) -> FreeEnergyForm:
+    """Evaluate one conditional future term in generalized free energy.
+
+    Parameters
+    ----------
+    A : ndarray
+        Column-stochastic outcome likelihood.
+    prediction : ndarray
+        Predicted state law under a fixed policy.
+    preference : ndarray
+        Normalized outcome preferences covering the candidate's outcomes.
+    candidate : ndarray
+        Variational state law supported by the prediction.
+
+    Returns
+    -------
+    FreeEnergyForm
+        State KL plus risk and ambiguity under the candidate, in nats.
+        The full functional also needs observed terms and a policy KL.
+        See Parr and Friston (2019), equations 19–20.
+    """
+    channel = _channel(A)
+    forecast = _law(prediction, channel.shape[1], "prediction")
+    belief = _law(candidate, channel.shape[1], "candidate")
+    complexity = _finite_kl(belief, forecast)
+    outcomes = finite_expected_free_energy(channel, belief, preference)
+    return FreeEnergyForm("generalized_future", complexity + outcomes.total,
+                          {"state_complexity": complexity, **outcomes.terms})
+
+
 def expected_free_energy_form(
     risk: float,
     ambiguity: float,
     epistemic_value: float = 0.0,
 ) -> FreeEnergyForm:
-    """Return the common pedagogical EFE form ``G = risk + ambiguity - epistemic``."""
+    """Combine supplied scalar terms for a teaching exercise.
+
+    If risk means outcome KL and ambiguity is expected likelihood entropy,
+    information gain is already included. Leave epistemic_value at zero
+    for that convention or call finite_expected_free_energy directly."""
     risk_v = _finite_scalar("risk", risk)
     ambiguity_v = _finite_scalar("ambiguity", ambiguity)
     epistemic_v = _finite_scalar("epistemic_value", epistemic_value)
@@ -133,7 +268,10 @@ def generalized_free_energy_form(
     future_free_energy: float,
     information_gain: float = 0.0,
 ) -> FreeEnergyForm:
-    """Return ``present + future - information_gain`` as a GFE teaching form."""
+    """Combine supplied scalars as an illustrative teaching score.
+
+    This sum does not construct the joint generalized objective. For an
+    explicit categorical future term, use finite_generalized_future."""
     present = _finite_scalar("present_free_energy", present_free_energy)
     future = _finite_scalar("future_free_energy", future_free_energy)
     information = _finite_scalar("information_gain", information_gain)
@@ -370,6 +508,9 @@ def free_energy_variant_table(
 __all__ = [
     "FreeEnergyForm",
     "expected_free_energy_form",
+    "finite_expected_free_energy",
+    "finite_generalized_future",
+    "finite_observed_vfe",
     "free_energy_of_future",
     "observed_predicted_free_energy",
     "generalized_free_energy_form",

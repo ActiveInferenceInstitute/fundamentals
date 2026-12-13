@@ -2,37 +2,12 @@
 
 ## Evidence Inventory
 
-The canonical source-surfaces table lives in
-[`S01_source_surface.md`](S01_source_surface.md); each surface there is a
-source directory to inspect before turning prose into claims.
+Start with the source inventory in [@sec:source_surface]. Each opening plate is registered in `output/figures/figure_registry.json`. The renderer regenerates the print images independently of the archived chapter illustrations and records their SHA-256 digests. A matching digest identifies an image. Numerical tests address the accompanying claims.
 
-## Registered Figures
+## Reconstruct the panels
 
-Every figure cited here is registered in `output/figures/figure_registry.json`
-against the file its orchestrator writes, and the renderer refuses to build when
-the file is absent or the registry entry is unused.
+The likelihood and prior for [@fig:hot_update] come from `specs/weather_pomdp.gnn.md`. The weather model has no control sequence in this exercise. Treating its prior as a one-step state forecast and assigning uniform outcome preferences are explicit choices for [@fig:future_term]. Neither assumption is a new claim about the declared GNN model.
 
-::: {#fig:bayes_three_panel}
-![](../../output/figures/chapter_01/03_bayes_three_panel.png){width=85%}
-:::
+For [@fig:bayes_three_panel] and [@fig:inverse_posterior], compare the model inputs to `chapters/chapter_01/03_bayes_intuition.py` and `chapters/chapter_01/04_inverse_problem.py`. Both studies use the library's grid integration with trapezoid weights. The likelihood display is relative to its maximum. Normalization of the posterior uses the unscaled log likelihood.
 
-The panel series in @fig:bayes_three_panel comes from `chapters/chapter_01/03_bayes_intuition.py`, which builds a `LinearGaussianModel`, runs `GridBayesianInference` on a 500-point grid, and plots prior, likelihood, and posterior with the library's `plot_prior_likelihood_posterior` helper. The same script writes `03_bayes_overlay.png` and `03_bayes_evidence.png` plus the matching NPZ and JSON sidecars.
-
-::: {#fig:inverse_posterior}
-![](../../output/figures/chapter_01/04_inverse_posterior.png){width=85%}
-:::
-
-@fig:inverse_posterior is the inverse-problem counterpart, produced by `chapters/chapter_01/04_inverse_problem.py` with the generator `g(x) = 3 + 2x^2` and a uniform prior. Both signs of `x` explain the same observation, so the posterior keeps two modes; the orchestrator reports both modes and the chapter's overlay figure annotates them.
-
-## Current Evidence Status
-
-The repository's reproducible surface is larger than this draft cites. The figures above are a deliberate sample: each has a producer under `chapters/`, a recorded expectation in `output/figures/chapter_01/README.md`, and a rendered-artifact check (`scripts/validate_rendered_figures.py`). Additional figures should be added here only after their producer writes a stable file and the registry entry records its caption and alternative text.
-
-## Claim Discipline
-
-A claim is manuscript-ready only when it has one of the following support types:
-
-- A passing test or validator command.
-- A generated output with a deterministic producer.
-- A source ledger, manifest, or configuration file.
-- A resolved entry in `references.bib` for external literature.
+The two weather curves in [@fig:observed_gap] and [@fig:future_term] vary the same state distribution. Their different shapes come from what each objective holds fixed. The interpolation parameter is a coordinate along a line in the simplex. It represents neither elapsed time nor an optimization trace.

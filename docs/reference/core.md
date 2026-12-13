@@ -105,13 +105,18 @@ generalized-coordinate demos.
 
 ## `core.free_energy_forms`
 
+The finite functions require normalized probability vectors and an outcome-by-state likelihood with unit column sums. They preserve exact zeros. Unsupported positive mass gives an infinite divergence, which the finite result type reports with `ValueError`. The scalar exercises combine supplied terms and make no inference about their provenance. See the [weather derivation](../manuscript/03_methods.md).
+
 Pedagogical decompositions for comparing free-energy variants without claiming
 one universal literature convention for every form.
 
 | Symbol | Role |
 |---|---|
 | `FreeEnergyForm` | Frozen dataclass with `name`, scalar `total`, additive `terms`, and `term_vector(order)`. |
-| `expected_free_energy_form(risk, ambiguity, epistemic_value=0.0)` | Returns EFE as `risk + ambiguity - epistemic_value`. |
+| `finite_observed_vfe(A, prior, observation, belief)` | Score a fixed likelihood row. The minimum is negative log evidence. |
+| `finite_expected_free_energy(A, prediction, preference)` | Forecast cost in nats, using outcome KL plus expected likelihood entropy. |
+| `finite_generalized_future(A, prediction, preference, candidate)` | Conditional future term with state divergence and outcome terms recomputed under the candidate. The full objective also uses policy KL and observed terms. |
+| `expected_free_energy_form(risk, ambiguity, epistemic_value=0.0)` | Scalar exercise. If risk is outcome KL, leave the third input at zero to avoid subtracting information gain twice. |
 | `free_energy_of_future(present_free_energy, expected_future_free_energy)` | Adds present free energy and expected future free energy. |
 | `observed_predicted_free_energy(observed_free_energy, predicted_free_energy, observation_weight=0.5)` | Convex blend of observed and predicted terms. |
 | `generalized_free_energy_form(present_free_energy, future_free_energy, information_gain=0.0)` | Returns `present + future - information_gain`. |

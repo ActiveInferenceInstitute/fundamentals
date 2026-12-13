@@ -9,6 +9,9 @@ from active_inference import (
     FreeEnergyForm,
     bethe_free_energy_form,
     expected_free_energy_form,
+    finite_expected_free_energy,
+    finite_generalized_future,
+    finite_observed_vfe,
     free_energy_of_future,
     free_energy_variant_table,
     generalized_free_energy_form,
@@ -66,3 +69,65 @@ def test_variant_table_shapes_and_identity() -> None:
     assert set(table) >= {"risk", "ambiguity", "epistemic_value", "expected_free_energy"}
     assert table["expected_free_energy"].shape == (2,)
     assert table["expected_free_energy"].tolist() == pytest.approx([1.3, 2.15])
+
+
+class TestFiniteFunctionals:
+    """Check support, signs, and the conditions behind the reduction."""
+
+    def test_observed_minimum_and_excess(self) -> None:
+        A = np.array([[0.75, 0.25], [0.25, 0.75]])
+        d = np.array([0.5, 0.5])
+        posterior = np.array([0.75, 0.25])
+        minimum = finite_observed_vfe(A, d, 0, posterior)
+        assert minimum.total == pytest.approx(np.log(2))
+        excess = finite_observed_vfe(A, d, 0, d).total - minimum.total
+        assert excess == pytest.approx(0.5 * np.log(4/3))
+
+    def test_expected_information_is_not_subtracted_twice(self) -> None:
+        d = np.array([0.5, 0.5])
+        assert finite_expected_free_energy(np.eye(2), d, d).total == pytest.approx(0)
+        blind = finite_expected_free_energy(np.full((2, 2), 0.5), d, d)
+        assert blind.total == pytest.approx(np.log(2))
+        assert blind.terms["risk"] == pytest.approx(0)
+
+    def test_future_term_recomputes_outcome_risk_under_candidate(self) -> None:
+        d = np.array([0.5, 0.5])
+        q = np.array([1.0, 0.0])
+        A = np.eye(2)
+        assert finite_generalized_future(A, d, d, d).total == pytest.approx(
+            finite_expected_free_energy(A, d, d).total
+        )
+        result = finite_generalized_future(A, d, d, q)
+        np.testing.assert_allclose(result.term_vector(("state_complexity", "risk", "ambiguity")),
+                                   [np.log(2), np.log(2), 0])
+        assert result.total == pytest.approx(np.log(4))
+
+    def test_subnormal_and_exact_zero_support(self) -> None:
+        tiny = np.nextafter(0.0, 1.0)
+        A = np.array([[tiny, 0.0], [1.0, 1.0]])
+        d = np.array([tiny, 1.0])
+        q = np.array([1.0, 0.0])
+        assert finite_observed_vfe(A, d, 0, q).total == pytest.approx(-2 * np.log(tiny))
+        assert finite_generalized_future(A, d, d, q).terms["state_complexity"] == pytest.approx(
+            -np.log(tiny)
+        )
+        with pytest.raises(ValueError, match="preference support"):
+            finite_expected_free_energy(A, d, np.array([0, 1]))
+        with pytest.raises(ValueError, match="impossible observation"):
+            finite_observed_vfe(A, np.array([0, 1]), 0, q)
+        with pytest.raises(ValueError, match="likelihood support"):
+            finite_observed_vfe(np.eye(2), np.array([0.5, 0.5]), 0, np.array([0, 1]))
+        with pytest.raises(ValueError, match="reference support"):
+            finite_generalized_future(A, np.array([0, 1]), d, q)
+
+    def test_dimensions_and_normalization_are_required(self) -> None:
+        A = np.eye(2)
+        q = np.array([0.5, 0.5])
+        with pytest.raises(ValueError, match="column-stochastic"):
+            finite_observed_vfe(A * 0.5, q, 0, q)
+        with pytest.raises(ValueError, match="index"):
+            finite_observed_vfe(A, q, -1, q)
+        with pytest.raises(ValueError, match="preference"):
+            finite_expected_free_energy(A, q, np.ones(2))
+        with pytest.raises(ValueError, match="candidate"):
+            finite_generalized_future(A, q, q, np.ones(1))

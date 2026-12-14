@@ -746,11 +746,15 @@ def build(check: bool) -> dict[str, Any]:
         for source in sources
     ]
     combined_text = _compose(sections, sources, len(pages))
-    affiliations = list(dict.fromkeys(
+    affiliations = dict.fromkeys(
         a["affiliation"] for a in config.get("authors", []) if a.get("affiliation")
-    ))
+    )
     if affiliations:
-        combined_text = "*" + ", ".join(affiliations) + "*\n\n" + combined_text
+        combined_text = (
+            "```{=latex}\n\\begin{center}\n```\n\n"
+            f"::: {{.affiliation}}\n*{', '.join(affiliations)}*\n:::\n\n"
+            "```{=latex}\n\\end{center}\n```\n\n" + combined_text
+        )
     slug = _slug(config)
 
     with tempfile.TemporaryDirectory(prefix="fundamentals-manuscript-") as directory:

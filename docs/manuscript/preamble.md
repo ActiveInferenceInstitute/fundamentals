@@ -18,5 +18,6 @@ Keep it minimal until the manuscript needs additional math, table, or figure sup
 \geometry{a4paper,left=10mm,right=10mm,top=14mm,bottom=18mm}
 \definecolor{CompanionRed}{HTML}{990F0F}
 \hypersetup{colorlinks=true,linkcolor=CompanionRed,urlcolor=CompanionRed,citecolor=CompanionRed}
-\setlength{\emergencystretch}{2em}
+% Long source paths and pinned revisions need room to move to the next line.
+\AtBeginDocument{\raggedright}
 ```

@@ -27,7 +27,7 @@ correctly in HTML or PDF.
 | `00_abstract.md` | Abstract | `{#sec:abstract}` |
 | `01_introduction.md` | Introduction | `{#sec:introduction}` |
 | `02_system_context.md` | System Context | `{#sec:system_context}` |
-| `03_methods.md` | Methods | `{#sec:methods}` |
+| `03_methods.md` | Free energy for an observation, a forecast and a candidate belief | `{#sec:methods}` |
 | `04_artifacts_and_evidence.md` | Artifacts and Evidence | `{#sec:artifacts_evidence}` |
 | `05_reproducibility.md` | Reproducibility | `{#sec:reproducibility}` |
 | `06_limitations_and_next_steps.md` | Limitations and Next Steps | `{#sec:limitations_next_steps}` |
@@ -49,6 +49,26 @@ in `references.bib` before it appears in prose, because
 `bibliography.fail_on_missing` is `true`. Keys in the `sec:`, `fig:`, `tbl:`,
 `eq:`, and formalism namespaces belong to `pandoc-crossref` and are not
 bibliography lookups.
+
+## Equations
+
+Open a display with two dollar signs on their own line. Close it with a
+stable identifier matching the following example.
+
+```markdown
+$$
+Z = \sum_s A_{hs}d_s
+$$ {#eq:evidence}
+
+The normalizer in [@eq:evidence] is the cue probability.
+```
+
+Use letters, digits, underscores or hyphens after the prefix. The source
+check reads all chapters before resolving forward references. It rejects
+missing and duplicate IDs, empty bodies, manual tags and unknown references.
+The native cross-reference filter assigns the numbers once for each output.
+The opening pages link to the three distinct quantities in the methods.
+The render receipt lists their identifiers in source order.
 
 ## Figures
 

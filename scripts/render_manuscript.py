@@ -85,6 +85,8 @@ FIGURE_BLOCK_RE = re.compile(
 CITATION_RE = re.compile(r"@([A-Za-z0-9_][A-Za-z0-9_:.-]*)")
 BIB_ENTRY_RE = re.compile(r"@[A-Za-z]+\{([^,\s]+)\s*,")
 FENCE_RE = re.compile(r"```.*?```", re.DOTALL)
+EQUATION_END = re.compile(r"\$\$\s+\{#(eq:[A-Za-z0-9_-]+)\}")
+EQUATION_REF = re.compile(r"@(eq:[A-Za-z0-9_-]+)")
 
 
 class ContractError(RuntimeError):
@@ -421,6 +423,49 @@ def bind_figures(text: str, registry: dict[str, dict[str, Any]]) -> str:
     return FIGURE_BLOCK_RE.sub(replace, text)
 
 
+def validate_equations(sources: list[Source]) -> list[str]:
+    """Check the local display convention without allocating Pandoc's numbers."""
+    labels: dict[str, str] = {}
+    refs: dict[str, str] = {}
+    for source in sources:
+        # Keep line counts meaningful when a fenced example contains math.
+        body = FENCE_RE.sub(lambda m: "\n" * m.group().count("\n"), source.text)
+        opening = ""
+        content = []
+        for line_no, raw in enumerate(body.splitlines(), 1):
+            line = re.sub(r"`[^`]*`", "", raw).strip()
+            here = f"{source.path.name}:{line_no}"
+            if opening:
+                if "$$" not in line:
+                    if line:
+                        content.append(line)
+                    continue
+                end = EQUATION_END.fullmatch(line)
+                if not end:
+                    raise ContractError(f"{here}: close the display with an eq: label")
+                label = end[1]
+                if not content or re.search(r"\\(?:tag|label|nonumber|notag)\b", " ".join(content)):
+                    raise ContractError(f"{opening}: empty or manually numbered equation")
+                if label in labels:
+                    raise ContractError(f"{here}: duplicate {label}, first at {labels[label]}")
+                labels[label] = opening
+                opening = ""
+            elif line == "$$":
+                opening = here
+                content = []
+            elif "$$" in line:
+                raise ContractError(f"{here}: start the display with $$ on its own line")
+            else:
+                for ref in EQUATION_REF.findall(line):
+                    refs.setdefault(ref, here)
+        if opening:
+            raise ContractError(f"{opening}: unclosed display")
+    for ref, where in refs.items():
+        if ref not in labels:
+            raise ContractError(f"{where}: unresolved equation reference {ref}")
+    return list(labels)
+
+
 def validate_bibliography(
     config: dict[str, Any], sources: list[Source]
 ) -> tuple[list[str], list[str]]:
@@ -549,7 +594,7 @@ def _pandoc_command(
 
     # Process citations after cross-references in both outputs. Direct Pandoc
     # PDF builds with natbib alone do not run a separate bibliography processor.
-    command += ["--filter", "pandoc-crossref", "--citeproc"]
+    command += ["--metadata", "linkReferences=true", "--filter", "pandoc-crossref", "--citeproc"]
     if header is not None and fmt == "pdf":
         command += ["--include-in-header", str(header)]
 
@@ -649,6 +694,7 @@ def build(check: bool) -> dict[str, Any]:
     config = _load_yaml(CONFIG_PATH)
     formats = _format_settings(config)
     sources = load_sections(admitted_sources())
+    equations = validate_equations(sources)
 
     declared = load_variables()
     variables = verify_variables(declared, _used_tokens(sources))
@@ -670,6 +716,7 @@ def build(check: bool) -> dict[str, Any]:
         ],
         "variables": variables,
         "figures": sorted(figures),
+        "equations": equations,
         "opening_sha256": opening,
         "citations": citations,
         "unused_bibliography_keys": unused_bib_keys,
@@ -699,6 +746,15 @@ def build(check: bool) -> dict[str, Any]:
         for source in sources
     ]
     combined_text = _compose(sections, sources, len(pages))
+    affiliations = dict.fromkeys(
+        a["affiliation"] for a in config.get("authors", []) if a.get("affiliation")
+    )
+    if affiliations:
+        combined_text = (
+            "```{=latex}\n\\begin{center}\n```\n\n"
+            f"::: {{.affiliation}}\n*{', '.join(affiliations)}*\n:::\n\n"
+            "```{=latex}\n\\end{center}\n```\n\n" + combined_text
+        )
     slug = _slug(config)
 
     with tempfile.TemporaryDirectory(prefix="fundamentals-manuscript-") as directory:
@@ -715,6 +771,9 @@ def build(check: bool) -> dict[str, Any]:
             command = _pandoc_command(
                 combined=combined, output=output, fmt=fmt, config=config, header=header
             )
+            if fmt == "html":
+                help_text = subprocess.check_output(["pandoc", "--help"], text=True)
+                command.append("--math-method=mathml" if "--math-method=" in help_text else "--mathml")
             completed = subprocess.run(command, capture_output=True, text=True)
             if completed.returncode != 0:
                 raise ContractError(

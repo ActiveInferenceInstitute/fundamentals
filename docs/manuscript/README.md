@@ -24,6 +24,15 @@ registry, so it builds from this checkout alone.
 
 The [methods](03_methods.md) derive each calculation. The [source map](S01_source_surface.md) points to its executable evidence. The source build generates print graphics under `output/figures/manuscript/` without changing historical chapter images. Use `uv run python scripts/run_all_figures.py --manuscript-only` to refresh the panels without rendering the paper.
 
+## Follow a calculation into the methods
+
+The observed-cost panel links to the variational bound for a fixed reading.
+The future panel links to two different calculations, one evaluated at the
+forecast and one at a candidate belief. Compare their values when the two
+distributions agree. This identity concerns a single conditional term.
+The [equation convention](SYNTAX.md#equations) keeps those references valid
+when another display is inserted.
+
 ## File Inventory
 
 - `config.yaml` - title, authors, bibliography, and enabled render formats

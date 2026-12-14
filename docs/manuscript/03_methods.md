@@ -1,6 +1,6 @@
-# Methods {#sec:methods}
+# Free energy for an observation, a forecast and a candidate belief {#sec:methods}
 
-## From a likelihood to three distinct calculations
+## Which distribution changes in each calculation?
 
 Let $A_{os}=P(o\mid s)$ denote a column-stochastic likelihood and $d$ a normalized prior. Write $h$ for the observed hot cue, $Z=\sum_s A_{hs}d_s$ for its probability and $p_h(s)=A_{hs}d_s/Z$ for the posterior. Along the plotted segment, $q_t=(1-t)d+t p_h$ with $0\leq t\leq1$. Natural logarithms give nats.
 
@@ -9,16 +9,16 @@ Let $A_{os}=P(o\mid s)$ denote a column-stochastic likelihood and $d$ a normaliz
 $$
  F(q;h)=D_{\mathrm{KL}}(q\Vert d)-\sum_s q_s\log A_{hs}
        =-\log Z + D_{\mathrm{KL}}(q\Vert p_h).
-$$
+$$ {#eq:observed_vfe}
 
 Substitute $A_{hs}d_s=Zp_h(s)$ to verify the second equality. This also gives the direction of the divergence in [@fig:observed_gap]. Keeping the prior costs $D_{\mathrm{KL}}(d\Vert p_h)$ above the minimum. Complexity at the posterior is $D_{\mathrm{KL}}(p_h\Vert d)$. Exchanging the arguments changes the answer.
 
-**Expected free energy.** Now let $d$ stand for a fixed policy's forecast and $c$ for normalized preferences over outcomes. Define $H_s=H(A_{\cdot s})$ and $r=Ad$. The risk and ambiguity convention gives
+**Expected free energy.** Now let $d$ stand for a fixed policy's forecast and $c$ for normalized preferences over outcomes. Define $H_s=H(A_{\cdot s})$ and $r=Ad$. Assume $c$ is positive wherever $r$ is positive. The risk and ambiguity convention gives
 
 $$
  G(d)=D_{\mathrm{KL}}(r\Vert c)+\sum_s d_s H_s
      =-\sum_o r_o\log c_o - I_d(S;O).
-$$
+$$ {#eq:predictive_efe}
 
 Here $I_d(S;O)=H(r)-\sum_s d_s H_s$ under $d_sA_{os}$. Subtracting information gain again from risk plus ambiguity would count it twice. With uniform preferences the expected preference cost is constant. In that special case, any difference between sensors at the same forecast reflects information gain.
 
@@ -27,19 +27,19 @@ Here $I_d(S;O)=H(r)-\sum_s d_s H_s$ under $d_sA_{os}$. Subtracting information g
 $$
  J(q;d)=D_{\mathrm{KL}}(q\Vert d)
       +D_{\mathrm{KL}}(Aq\Vert c)+\sum_s q_s H_s.
-$$
+$$ {#eq:generalized_future}
 
 At $q=d$ the state term vanishes and $J(d;d)=G(d)$. Changing $q$ changes the outcome law and the weighting of ambiguity. The dashed comparison in [@fig:future_term] stays fixed while the candidate varies. The full objective also averages conditional terms across policies and includes observed epochs and the divergence of the policy posterior from its prior. Generalized coordinates in filtering describe derivatives of a state, a different construction.
 
 **Boundary cases.** A zero candidate mass contributes zero. Positive mass outside reference support would give an infinite divergence. The finite-valued helpers reject that case and distinguish it from an observation of zero evidence, for which no posterior is defined. Separate logarithms avoid forming ratios or joint products that can overflow or underflow.
 
-## Manuscript Construction Method
+## How the manuscript binds its claims to source evidence
 
-The manuscript binds chapters, scripts, source-spine validators, rendered figures, and raw-data exports to conservative claims. Three mechanisms carry that binding:
+The manuscript binds chapters, scripts, source-spine validators, rendered figures, and raw-data exports to conservative claims. Each part of the build has a reproducible check.
 
 1. **Declared variables.** `docs/manuscript/variables.yaml` declares every token the prose uses. `scripts/render_manuscript.py` recomputes each value from tracked state (package metadata, chapter and extras directories, the GNN pin) and refuses to render when a declared value has drifted.
 2. **Figure registry.** `output/figures/figure_registry.json` records, for every figure the prose cites, the label, the generated file, the producing orchestrator, the caption, and the alternative text. The renderer binds the registry alternative to the rendered image and fails on a missing file, an unregistered reference, or a registered figure no section uses.
-3. **Section labels.** Each section file has exactly one H1 carrying a `{#sec:...}` label, and labels are unique, so cross-references survive reordering.
+3. **Stable references.** Each section and displayed equation carries a unique identifier. The source check resolves equation references across the work. The renderer assigns numbers in reading order.
 
 ## Numerical checks
 

@@ -117,3 +117,40 @@ class TestManuscriptOpening:
         sections[-1] = renderer.Source(path=sections[-1].path,label=names[-1],heading="Future",text=sections[0].text)
         with pytest.raises(renderer.ContractError,match="matching figure"):
             renderer.opening_pages(config,sections)
+
+
+class TestManuscriptEquations:
+    def test_forward_reference_and_reordering(self, manuscript):
+        renderer, _, marker = manuscript
+        folder = renderer.MANUSCRIPT_DIR
+        chapter = folder / "02_methods.md"
+        (folder / "01_intro.md").write_text(
+            "# Introduction {#sec:intro}\n\n{{PACKAGE_NAME}} uses [@eq:forecast]. "
+            "Literal `[@eq:code]`.\n\n```\n$$\nexample\n$$\n```\n"
+        )
+        heading = "# Methods {#sec:methods}\n\n"
+        forecast = "$$\nG(d)\n$$ {#eq:forecast}\n"
+        chapter.write_text(heading + forecast)
+        assert renderer.build(check=True)["equations"] == ["eq:forecast"]
+        chapter.write_text(heading + "$$\nF(q)\n$$ {#eq:observed}\n\n" + forecast)
+        assert renderer.build(check=True)["equations"] == ["eq:observed", "eq:forecast"]
+        assert not marker.exists()
+
+    @pytest.mark.parametrize(
+        ("text", "error"),
+        [
+            ("See [@eq:gone].", "eq:gone"),
+            ("$$\nx\n$$", "label"),
+            ("$$\nx\n$$ {#eq:same}\n\n$$\ny\n$$ {#eq:same}", "duplicate"),
+            ("$$\nx\n", "unclosed"),
+            ("$$\nx\\tag{2}\n$$ {#eq:x}", "manual"),
+            ("$$a$$", "own line"),
+        ],
+    )
+    def test_refusal_before_pandoc(self, manuscript, text, error):
+        renderer, _, marker = manuscript
+        path = renderer.MANUSCRIPT_DIR / "02_methods.md"
+        path.write_text("# Methods {#sec:methods}\n\n" + text + "\n")
+        with pytest.raises(renderer.ContractError, match=error):
+            renderer.build(check=True)
+        assert not marker.exists()

@@ -15,7 +15,7 @@ Keep it minimal until the manuscript needs additional math, table, or figure sup
 \usepackage[capitalise,noabbrev]{cleveref}
 \usepackage{float}
 \floatplacement{figure}{H}
-\geometry{margin=0.8in}
+\geometry{a4paper,left=10mm,right=10mm,top=14mm,bottom=18mm}
 \definecolor{CompanionRed}{HTML}{990F0F}
 \hypersetup{colorlinks=true,linkcolor=CompanionRed,urlcolor=CompanionRed,citecolor=CompanionRed}
 \setlength{\emergencystretch}{2em}

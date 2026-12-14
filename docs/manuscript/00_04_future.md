@@ -4,4 +4,4 @@
 ![](../../output/figures/manuscript/future.png){width=96%}
 :::
 
-Predictive expected free energy is ${{FORECAST_COST}}$ nats. The other candidate gives ${{CANDIDATE_COST}}$ nats for the generalized future term. A policy posterior and observed history would be needed to form the full objective.
+The forecast in [@eq:predictive_efe] gives ${{FORECAST_COST}}$ nats. Substituting the candidate into [@eq:generalized_future] gives ${{CANDIDATE_COST}}$ nats for the conditional future term. The complete objective also depends on observed history and the policy distribution.

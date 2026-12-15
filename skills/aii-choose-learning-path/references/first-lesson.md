@@ -12,3 +12,7 @@
 ## Check that a learner can transfer one step
 
 After a short discrete-perception explanation, offer the same observation model with a different prior. Ask which state gets more posterior mass and why before showing the calculation. If the learner uses only likelihood, return to prior-times-likelihood with a two-state table. Move to policy selection after the learner can separate updated belief from the action a policy recommends.
+
+## Select remediation from the learner's response
+
+Give the paper variant of the precision lab to a learner without the runtime. Ask them first to predict the direction of change and then to compare the two widths. If they can reproduce the mean shift but conflate width with the location of the mean, add a brief width-only comparison before moving to an observation swap. Record the observed response separately from the planned checkpoint. A learner who has supplied no answer can still receive the plan.

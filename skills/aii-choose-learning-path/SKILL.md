@@ -26,7 +26,7 @@ Give the learner an ordered list of activities, with the objective, minutes, run
 
 ## First check
 
-For a beginner with 20 minutes and no installation, start with the START Gaussian perception lab and ask how increasing sensory precision moves the posterior mean. Check a prediction and a calculation before choosing the follow-up. If the lab cannot open, use the paper calculation and label that mode.
+For a learner with 20 minutes and no package installation, use the paper option in the START Gaussian lab. Give a first activity and a checkpoint that asks the learner to identify the narrower result and explain why. If the learner can calculate both means but confuses width with mean, repeat a width comparison before advancing to a categorical likelihood lesson.
 
 ## Choose a reference
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "active-inference-fundamentals"
-version = "0.1.0"
+version = "2026.12.16"
 description = "Open source Python companion to 'Fundamentals of Active Inference' by Sanjeev V. Namjoshi (MIT Press)."
 readme = "README.md"
 requires-python = ">=3.11"

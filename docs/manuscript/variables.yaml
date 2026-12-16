@@ -13,7 +13,7 @@ variables:
     value: "active-inference-fundamentals"
     source: "pyproject.toml [project].name"
   PACKAGE_VERSION:
-    value: "0.1.0"
+    value: "2026.12.16"
     source: "pyproject.toml [project].version"
   REPOSITORY_SLUG:
     value: "ActiveInferenceInstitute/fundamentals"

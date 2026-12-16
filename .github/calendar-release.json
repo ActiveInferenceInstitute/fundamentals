@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "repository": "ActiveInferenceInstitute/fundamentals",
+  "tag": "v2026.12.16",
+  "mode": "python",
+  "anchors": [
+    "README.md",
+    "pyproject.toml",
+    "gate.sh",
+    "run.sh"
+  ],
+  "rationale": "The Python companion uses its own distribution identity while the source chapters keep their book references."
+}

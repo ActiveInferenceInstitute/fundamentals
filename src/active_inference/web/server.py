@@ -1091,7 +1091,7 @@ class _Server(ThreadingHTTPServer):
     """Adds the version string used by the SPA shell."""
 
     daemon_threads = True
-    app_version: str = "0.1.0"
+    app_version: str = "2026.12.16"
     serve_thread: threading.Thread | None = None
 
     def __init__(self, server_address, handler, bind_and_activate=True):

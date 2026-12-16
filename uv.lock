@@ -9,7 +9,7 @@ resolution-markers = [
 
 [[package]]
 name = "active-inference-fundamentals"
-version = "0.1.0"
+version = "2026.12.16"
 source = { editable = "." }
 dependencies = [
     { name = "matplotlib" },

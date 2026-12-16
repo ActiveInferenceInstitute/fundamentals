@@ -19,7 +19,7 @@ from importlib.metadata import PackageNotFoundError, version
 try:  # pragma: no cover - metadata lookup is environment dependent
     __version__ = version("active-inference-fundamentals")
 except PackageNotFoundError:  # editable / source checkouts
-    __version__ = "0.1.0"
+    __version__ = "2026.12.16"
 
 from .demo_topics import (
     build_demo,

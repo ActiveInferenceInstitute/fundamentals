@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from math import log
+
 import numpy as np
 import pytest
 
@@ -18,6 +20,7 @@ from active_inference import (
     observed_predicted_free_energy,
     renyi_bound,
     renyi_limit_energy,
+    static_vfe_decomposition,
 )
 
 
@@ -74,14 +77,49 @@ def test_variant_table_shapes_and_identity() -> None:
 class TestFiniteFunctionals:
     """Check support, signs, and the conditions behind the reduction."""
 
-    def test_observed_minimum_and_excess(self) -> None:
-        A = np.array([[0.75, 0.25], [0.25, 0.75]])
-        d = np.array([0.5, 0.5])
-        posterior = np.array([0.75, 0.25])
-        minimum = finite_observed_vfe(A, d, 0, posterior)
-        assert minimum.total == pytest.approx(np.log(2))
-        excess = finite_observed_vfe(A, d, 0, d).total - minimum.total
-        assert excess == pytest.approx(0.5 * np.log(4/3))
+    def test_three_observed_vfe_forms_on_binary_worked_example(self) -> None:
+        # Appendix D.1 worked example: outcomes are rows and states are columns.
+        A = np.array([[1 / 4, 1 / 2], [3 / 4, 1 / 2]])
+        prior = np.array([1 / 4, 3 / 4])
+        trial = np.array([3 / 4, 1 / 4])
+        observation = 1
+        joint = A * prior
+        np.testing.assert_array_equal(joint, np.array([[1, 6], [3, 6]]) / 16)
+        assert joint.sum() == 1
+        observed_joint = joint[observation]
+        evidence = float(observed_joint.sum())
+        assert evidence == 9 / 16
+        posterior = observed_joint / evidence
+        np.testing.assert_allclose(posterior, [1 / 3, 2 / 3])
+
+        direct = float(trial @ np.log(trial / observed_joint))
+        assert direct == pytest.approx(3 / 4 * log(4) + 1 / 4 * log(2 / 3))
+
+        observed = finite_observed_vfe(A, prior, observation, trial)
+        assert observed.terms["complexity"] == pytest.approx(log(3) / 2)
+        assert observed.terms["negative_accuracy"] == pytest.approx(
+            3 / 4 * log(4 / 3) + 1 / 4 * log(2)
+        )
+        assert observed.total == pytest.approx(direct)
+
+        negative_log_evidence = -log(evidence)
+        posterior_kl = float(trial @ np.log(trial / posterior))
+        assert posterior_kl == pytest.approx(3 / 4 * log(9 / 4) + 1 / 4 * log(3 / 8))
+        assert posterior_kl + negative_log_evidence == pytest.approx(direct)
+
+        static = static_vfe_decomposition(
+            energy=-float(trial @ np.log(observed_joint)),
+            entropy=-float(trial @ np.log(trial)),
+        )
+        assert static.total == pytest.approx(direct)
+
+        minimum = finite_observed_vfe(A, prior, observation, posterior)
+        assert minimum.total == pytest.approx(negative_log_evidence)
+        assert observed.total - minimum.total == pytest.approx(posterior_kl)
+        assert observed.total > minimum.total
+
+        wrong_reference = observed.terms["complexity"] + negative_log_evidence
+        assert wrong_reference != pytest.approx(direct)
 
     def test_expected_information_is_not_subtracted_twice(self) -> None:
         d = np.array([0.5, 0.5])

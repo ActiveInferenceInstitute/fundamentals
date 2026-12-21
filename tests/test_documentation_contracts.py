@@ -63,7 +63,7 @@ def _public_links(
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     links = re.compile(
         r"(?P<image>!)?\[[^\]]*\]\(\s*(?P<href><[^>]+>|(?:[^\s()]|\([^()]*\))+)"
-        r"""(?:\s+["'][^"']*["'])?\s*\)"""
+        r"""(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)"""
         r"|^ {0,3}\[[^\]]+\]:\s*(?P<definition><[^>]+>|\S+)",
         re.MULTILINE,
     )
@@ -421,7 +421,14 @@ class TestDocumentationLinks:
         assert [route for route in routes if route in opening] == opening
 
     @pytest.mark.parametrize(
-        "link,navigation", [("[Panel]({})", True), ("![]({})", False), ("[panel]: <{}>", False)]
+        "link,navigation",
+        [
+            ("[Panel]({})", True),
+            ("""[Panel]({} "Reader's panel")""", True),
+            ("""[Panel]({} 'The "weather" panel')""", True),
+            ("![]({})", False),
+            ("[panel]: <{}>", False),
+        ],
     )
     def test_generated_file_cannot_satisfy_a_public_destination(self, link, navigation, tmp_path):
         tracked = _tracked_paths()

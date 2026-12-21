@@ -170,7 +170,7 @@ uv run python scripts/validate_raw_data_exports.py --root output/data
 uv run python scripts/validate_book_topic_coverage.py
 uv run python scripts/validate_book_topic_coverage.py --require-rendered
 uv run python scripts/validate_orchestrator_provenance.py
-uv run python scripts/validate_source_spine.py --require-pdf
+uv run python scripts/validate_source_spine.py
 
 # validate the committed GNN declaration against the upstream parser pinned in
 # specs/gnn-pin.json (exits 2, not a pass, when no pinned runtime is available
@@ -315,7 +315,7 @@ requires every declared extras artifact to have matching PNG/GIF output and
 NPZ+JSON raw-data sidecars.
 
 The PDF source-spine contract is checked separately by
-`scripts/validate_source_spine.py --require-pdf`: the inspected source has
+`scripts/validate_source_spine.py`: the inspected source has
 Chapters 1-14 and Appendices A-D, and no Chapter 15.
 
 **Chapter 1 — The Hypothesis-Testing Brain** (6 scripts)

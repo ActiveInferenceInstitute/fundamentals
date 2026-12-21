@@ -24,7 +24,7 @@ from active_inference.source_spine import (  # noqa: E402
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse source-spine validator arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--require-pdf", action="store_true", help="Require the inspected local PDF to exist.")
+    parser.add_argument("--require-pdf", action="store_true", help="Require the PDF named by FUNDAMENTALS_SOURCE_PDF to exist.")
     return parser.parse_args(argv)
 
 

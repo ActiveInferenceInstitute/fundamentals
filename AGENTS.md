@@ -85,7 +85,7 @@ domain logic.
 
 - **Source spine:** `src/active_inference/source_spine.py` records the inspected
   PDF as Chapters 1–14 and Appendices A-D, with no Chapter 15. Run
-  `uv run python scripts/validate_source_spine.py --require-pdf` after edits
+  `uv run python scripts/validate_source_spine.py` after edits
   that touch chapter/appendix source status.
 - **Active chapter list:** Chapters 1–14 are present on disk; each chapter's
   non-interactive scripts are covered by smoke tests. Ch.1–10 are the stable
@@ -210,7 +210,7 @@ uv run python scripts/validate_raw_data_exports.py --root output/data
 uv run python scripts/validate_orchestrator_contracts.py
 uv run python scripts/validate_book_topic_coverage.py --require-rendered
 uv run python scripts/validate_orchestrator_provenance.py
-uv run python scripts/validate_source_spine.py --require-pdf
+uv run python scripts/validate_source_spine.py
 uv run pytest tests/test_gnn_spec.py
 uv run python scripts/validate_gnn_spec.py --gnn-runtime <pinned-venv>/bin/python
 

@@ -52,7 +52,7 @@ README/AGENTS files as hand-maintained documentation.
   python scripts/validate_rendered_figures.py --root output/figures
   python scripts/validate_raw_data_exports.py --root output/data --chapters 1 2 3 4 5 6 7 8 9 10 11 12 13 14
   python scripts/validate_raw_data_exports.py --root output/data
-  python scripts/validate_source_spine.py --require-pdf
+  python scripts/validate_source_spine.py
   ```
 
 ## Don't put

@@ -3,9 +3,16 @@
 from __future__ import annotations
 
 import importlib
+import json
+import os
 import re
+import subprocess
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
+import pytest
+
+from scripts import render_manuscript as renderer
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,17 +45,44 @@ def _is_interactive_script(path: Path) -> bool:
     return "interactive" in path.name
 
 
-def _strip_fenced_code(text: str) -> str:
-    return re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+def _tracked_paths() -> set[Path]:
+    """Only indexed files and their parent directories exist in the public tree."""
+    names = subprocess.check_output(["git", "ls-files", "-z"], cwd=REPO_ROOT)
+    files = {Path(os.fsdecode(name)) for name in names.split(b"\0") if name}
+    assert Path("README.md") in files
+    return files | {parent for name in files for parent in name.parents}
 
 
-def _markdown_files() -> list[Path]:
-    ignored = {".git", ".venv", ".pytest_cache", "__pycache__"}
-    return sorted(
-        path
-        for path in REPO_ROOT.rglob("*.md")
-        if not ignored.intersection(path.parts)
+def _public_links(
+    root: Path, page: Path, tracked: set[Path], *, panel: str | None = None
+) -> list[str]:
+    """Check all destinations but count only inline reader links, in document order."""
+    text = (root / page).read_text(encoding="utf-8")
+    text = re.sub(r"^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[ \t]*$", "", text, flags=re.M | re.S)
+    text = re.sub(r"(`+)[^`\n]*\1", "", text)
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
+    links = re.compile(
+        r"(?P<image>!)?\[[^\]]*\]\(\s*(?P<href><[^>]+>|(?:[^\s()]|\([^()]*\))+)"
+        r"""(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)"""
+        r"|^ {0,3}\[[^\]]+\]:\s*(?P<definition><[^>]+>|\S+)",
+        re.MULTILINE,
     )
+    targets = []
+    for match in links.finditer(text):
+        href = (match["href"] or match["definition"]).strip("<>")
+        if match["image"] and href == panel:
+            continue  # Only this section's own image is staged by the manuscript gate.
+        url = urlsplit(href)
+        if url.scheme or url.netloc or not url.path:
+            continue
+        path = unquote(url.path)
+        local = path.lstrip("/") if path.startswith("/") else page.parent / path
+        target = Path(os.path.normpath(local))
+        assert target in tracked, f"{page} -> {href} is not tracked"
+        assert (root / target).exists(), f"{page} -> {href} is missing"
+        if not match["image"] and not match["definition"]:
+            targets.append(url._replace(path=target.as_posix()).geturl())
+    return targets
 
 
 def test_live_chapters_have_docs_and_folder_contracts() -> None:
@@ -359,25 +393,75 @@ def test_active_inference_topic_matches_implemented_control_layers() -> None:
         assert term in active_text
 
 
-def test_markdown_local_links_resolve() -> None:
-    pattern = re.compile(r"(?<!!)\[[^\]]+\]\(([^)\s]+)(?:\s+['\"][^)]*['\"])?\)")
-    broken: list[str] = []
-    for path in _markdown_files():
-        text = _strip_fenced_code(path.read_text(encoding="utf-8"))
-        for match in pattern.finditer(text):
-            target = match.group(1).strip()
-            if not target or target.startswith("#"):
-                continue
-            if re.match(r"^[a-z][a-z0-9+.-]*:", target):
-                continue
-            target_path = target.split("#", 1)[0]
-            if not target_path:
-                continue
-            resolved = (
-                REPO_ROOT / target_path.lstrip("/")
-                if target_path.startswith("/")
-                else path.parent / target_path
-            )
-            if not resolved.exists():
-                broken.append(f"{path.relative_to(REPO_ROOT)} -> {target}")
-    assert not broken, "Broken local Markdown links:\n" + "\n".join(broken)
+class TestDocumentationLinks:
+    def test_markdown_local_links_resolve(self):
+        assert renderer.REPO_ROOT == REPO_ROOT
+        tracked = _tracked_paths()
+        sections = renderer.load_sections(renderer.admitted_sources())
+        pages = renderer.opening_pages(renderer._load_yaml(renderer.CONFIG_PATH), sections)
+        assert pages
+        panels = {
+            source.path.relative_to(REPO_ROOT): renderer.IMAGE_RE.search(source.text)["path"]
+            for source in sections if source.label in pages
+        }
+        assert {source.path.relative_to(REPO_ROOT) for source in sections} <= tracked
+        links = {
+            page: _public_links(REPO_ROOT, page, tracked, panel=panels.get(page))
+            for page in sorted(tracked) if page.suffix.lower() == ".md"
+        }
+        guide = "docs/manuscript/README.md"
+        for entry in ("README.md", "docs/README.md", "docs/documentation-index.md"):
+            assert guide in links[Path(entry)]
+        assert f"{guide}#read-the-five-opening-pages" in links[Path("README.md")]
+        assert "## Read the five opening pages" in (REPO_ROOT / guide).read_text().splitlines()
+        assert "scripts/render_manuscript.py" in links[Path("docs/gate.md")]
+        routes = links[Path(guide)]
+        assert renderer.REGISTRY_PATH.relative_to(REPO_ROOT).as_posix() in routes
+        opening = [path.as_posix() for path in panels]
+        assert [route for route in routes if route in opening] == opening
+
+    @pytest.mark.parametrize(
+        "link,navigation",
+        [
+            ("[Panel]({})", True),
+            ("""[Panel]({} "Reader's panel")""", True),
+            ("""[Panel]({} 'The "weather" panel')""", True),
+            ("![]({})", False),
+            ("[panel]: <{}>", False),
+        ],
+    )
+    def test_generated_file_cannot_satisfy_a_public_destination(self, link, navigation, tmp_path):
+        tracked = _tracked_paths()
+        page = Path("README.md")
+        generator = Path("scripts/render_manuscript.py")
+        (tmp_path / generator.parent).mkdir()
+        (tmp_path / generator).touch()
+        (tmp_path / page).write_text(
+            f"<!-- [Hidden]({generator}) -->\n" + link.format(f"{generator}#source")
+        )
+        expected = [f"{generator}#source"] if navigation else []
+        assert _public_links(tmp_path, page, tracked) == expected
+        (tmp_path / generator).unlink()
+        with pytest.raises(AssertionError, match="is missing"):
+            _public_links(tmp_path, page, tracked)
+        generated = Path("output/figures/manuscript/weather.png")
+        (tmp_path / generated.parent).mkdir(parents=True)
+        (tmp_path / generated).touch()
+        (tmp_path / page).write_text(link.format(generated))
+        with pytest.raises(AssertionError, match="is not tracked"):
+            _public_links(tmp_path, page, tracked)
+
+    def test_authored_panels_require_staged_targets(self, tmp_path, monkeypatch):
+        """Exercise the native reader without rendering or using an incidental local build."""
+        sections = renderer.load_sections(renderer.admitted_sources())
+        copy = tmp_path / renderer.REGISTRY_PATH.name
+        copy.write_bytes(renderer.REGISTRY_PATH.read_bytes())
+        monkeypatch.setattr(renderer, "REGISTRY_PATH", copy)
+        with pytest.raises(renderer.ContractError) as failure:
+            renderer.validate_figures(sections)
+        entries = json.loads(copy.read_bytes())
+        missing = {
+            f"{label}: generated file output/figures/{entry['filename']} is missing"
+            for label, entry in entries.items()
+        }
+        assert missing and {s.strip() for s in str(failure.value).splitlines()[1:]} == missing

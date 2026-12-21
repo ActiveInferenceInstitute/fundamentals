@@ -26,6 +26,8 @@ class _ManuscriptHTML(HTMLParser):
         self.figures = []
         self.panels = {}
         self.links = []
+        self.in_contents = False
+        self.contents = []
         self.ids = set()
 
     def handle_starttag(self, tag, attrs):
@@ -39,10 +41,15 @@ class _ManuscriptHTML(HTMLParser):
             assert attributes.get("id"), f"unlabelled figure in {self.section}"
             self.label = attributes["id"]
             self.figures.append((self.section, self.label))
+        elif tag == "nav" and attributes.get("id") == "TOC":
+            self.in_contents = True
         elif tag == "a" and "href" in attributes:
             href = attributes["href"]
             assert href.startswith("#") or urlsplit(href).scheme, f"unresolved local link: {href}"
-            self.links.append((self.section, href))
+            if self.in_contents:
+                self.contents.append(href)
+            else:
+                self.links.append((self.section, href))
         elif tag == "img" and self.label:
             assert self.label not in self.panels, f"duplicate image for {self.label}"
             prefix, _, data = attributes["src"].partition(",")
@@ -52,24 +59,36 @@ class _ManuscriptHTML(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "figure":
             self.label = None
+        elif tag == "nav":
+            self.in_contents = False
 
 
 def _check_html_links(html, sources, registry):
     """Check Pandoc references and the renderer's standalone repository URLs."""
     assert html.sections == [s.label for s in sources]
+    assert html.contents == [f"#sec:{s.label}" for s in sources if s.label not in renderer.PAGES]
     assert html.figures == [
         (s.label, f"fig:{block['label']}")
         for s in sources for block in renderer.FIGURE_BLOCK_RE.finditer(s.text)
     ]
     assert html.panels.keys() == registry.keys()
     assert {href[1:] for _, href in html.links if href.startswith("#")} <= html.ids
-    references = [(s, href[1:]) for s, href in html.links if href.startswith("#fig:")]
-    assert {label for _, label in references} == registry.keys()
+    references = [
+        (section, href[1:]) for section, href in html.links
+        if href.startswith(("#fig:", "#eq:", "#sec:"))
+    ]
     assert references == [
         (s.label, key) for s in sources
         for key in renderer.CITATION_RE.findall(renderer.FENCE_RE.sub("", s.text))
-        if key.startswith("fig:")
+        if key.startswith(("fig:", "eq:", "sec:"))
     ]
+    assert {key for _, key in references if key.startswith("fig:")} == registry.keys()
+    # These opening-to-methods routes are promised in the manuscript reading guide.
+    assert {
+        ("observed", "eq:observed_vfe"),
+        ("future", "eq:predictive_efe"),
+        ("future", "eq:generalized_future"),
+    } <= set(references)
 
     prefix = renderer._pyproject()["project"]["urls"]["Homepage"].rstrip("/") + "/blob/main/"
     expected = []

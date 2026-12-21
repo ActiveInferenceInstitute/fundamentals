@@ -43,10 +43,11 @@ The docs tests check the authored paths and exercise the native reader with
 the generated files absent. They need no prior build. `./gate.sh manuscript-check`
 generates and validates the panels without Pandoc. For the full handoff, run
 `./gate.sh manuscript`. Its post-render tests check the configured outputs
-against the full receipt. They compare the order of figure links, embedded
-images and rewritten source URLs in the standalone HTML with the authored
-sections and staged PNGs. Removing each PNG from a temporary copy must break
-the corresponding link. To check an existing build without
+against the full receipt. They check the contents list separately, then compare
+figure, equation and section links and rewritten source URLs in reading order
+against the authored sections. Embedded HTML images must match the staged
+PNGs. Removing each PNG from a temporary copy must break the corresponding
+link. To check an existing build without
 regenerating files, run `uv run python -m pytest -q tests/staged_manuscript_links.py`.
 
 ## CI shape

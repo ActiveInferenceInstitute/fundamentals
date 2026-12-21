@@ -83,6 +83,7 @@ arm_manuscript_check() {
 
 arm_manuscript() {
     uv run python scripts/render_manuscript.py
+    uv run python -m pytest -q tests/staged_manuscript_links.py
 }
 
 # Return an interpreter that has the distribution pinned in

@@ -21,12 +21,30 @@ never restates a command that runs elsewhere.
 | `contract` | `uv run python scripts/check_education_contract.py` | local only |
 | `validators` | the orchestrator-contract, provenance, book-topic, source-spine, and rendered-figure validators | `repository validators` |
 | `manuscript-check` | `uv run python scripts/render_manuscript.py --check` | `repository validators` |
-| `manuscript` | `uv run python scripts/render_manuscript.py` | local only (needs `pandoc` and `xelatex`) |
+| `manuscript` | `uv run python scripts/render_manuscript.py` then `uv run python -m pytest -q tests/staged_manuscript_links.py` | local only (needs `pandoc`, `pandoc-crossref` and `xelatex` for PDF) |
 | `gnn` | provision the pinned runtime, verify the release bootstrap and installed GNN, run `validate_gnn_spec.py`, then `tests/test_gnn_spec.py` with that runtime | `gnn conformance (pinned)` |
 | `all` | every arm above, in that order | — |
 
 There is no `types` arm: `pyproject.toml` configures no type checker, and adding
 one is its own reviewed migration rather than a side effect of this gate.
+
+## Documentation links
+
+`./gate.sh docs` checks local Markdown destinations against the Git index and
+the checkout. A generated file on disk cannot satisfy a public link. Link to
+the [renderer](../scripts/render_manuscript.py) from authoring guides and
+write generated paths as inline code. The [manuscript guide](manuscript/README.md)
+links to the opening sections and the tracked [figure registry](../output/figures/figure_registry.json).
+
+Inside those sections, image paths refer to the renderer's staging area.
+The docs tests check the authored paths and exercise the native reader with
+the generated files absent. They need no prior build. `./gate.sh manuscript-check`
+generates and validates the panels without Pandoc. For the full handoff, run
+`./gate.sh manuscript`. Its post-render tests check the configured outputs
+against the full receipt, match HTML figure references and embedded images
+to the authored sections and staged PNGs, and verify that removing each
+PNG from a temporary copy breaks its link. To check an existing build without
+regenerating files, run `uv run python -m pytest -q tests/staged_manuscript_links.py`.
 
 ## CI shape
 

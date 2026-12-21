@@ -55,18 +55,20 @@ def _tracked_paths() -> set[Path]:
 
 def _public_links(
     root: Path, page: Path, tracked: set[Path], *, panel: str | None = None
-) -> set[Path]:
-    """Resolve inline links, images and reference definitions outside code examples."""
+) -> list[str]:
+    """Check all destinations but count only inline reader links, in document order."""
     text = (root / page).read_text(encoding="utf-8")
     text = re.sub(r"^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[ \t]*$", "", text, flags=re.M | re.S)
     text = re.sub(r"(`+)[^`\n]*\1", "", text)
     links = re.compile(
-        r"(?:(?P<image>!)?\[[^\]]*\]\(\s*|^ {0,3}\[[^\]]+\]:\s*)"
-        r"(?P<href><[^>]+>|(?:[^\s()]|\([^()]*\))+)", re.MULTILINE
+        r"(?P<image>!)?\[[^\]]*\]\(\s*(?P<href><[^>]+>|(?:[^\s()]|\([^()]*\))+)"
+        r"""(?:\s+["'][^"']*["'])?\s*\)"""
+        r"|^ {0,3}\[[^\]]+\]:\s*(?P<definition><[^>]+>|\S+)",
+        re.MULTILINE,
     )
-    targets = set()
+    targets = []
     for match in links.finditer(text):
-        href = match["href"].strip("<>")
+        href = (match["href"] or match["definition"]).strip("<>")
         if match["image"] and href == panel:
             continue  # Only this section's own image is staged by the manuscript gate.
         url = urlsplit(href)
@@ -77,7 +79,8 @@ def _public_links(
         target = Path(os.path.normpath(local))
         assert target in tracked, f"{page} -> {href} is not tracked"
         assert (root / target).exists(), f"{page} -> {href} is missing"
-        targets.add(target)
+        if not match["image"] and not match["definition"]:
+            targets.append(url._replace(path=target.as_posix()).geturl())
     return targets
 
 
@@ -405,21 +408,29 @@ class TestDocumentationLinks:
             page: _public_links(REPO_ROOT, page, tracked, panel=panels.get(page))
             for page in sorted(tracked) if page.suffix.lower() == ".md"
         }
-        guide = Path("docs/manuscript/README.md")
+        guide = "docs/manuscript/README.md"
         for entry in ("README.md", "docs/README.md", "docs/documentation-index.md"):
             assert guide in links[Path(entry)]
-        assert renderer.REGISTRY_PATH.relative_to(REPO_ROOT) in links[guide]
-        assert panels.keys() <= links[guide]
+        assert f"{guide}#read-the-five-opening-pages" in links[Path("README.md")]
+        assert "## Read the five opening pages" in (REPO_ROOT / guide).read_text().splitlines()
+        assert "scripts/render_manuscript.py" in links[Path("docs/gate.md")]
+        routes = links[Path(guide)]
+        assert renderer.REGISTRY_PATH.relative_to(REPO_ROOT).as_posix() in routes
+        opening = [path.as_posix() for path in panels]
+        assert [route for route in routes if route in opening] == opening
 
-    @pytest.mark.parametrize("link", ["[Panel]({})", "![]({})", "[panel]: <{}>"])
-    def test_generated_file_on_disk_cannot_satisfy_a_public_link(self, link, tmp_path):
+    @pytest.mark.parametrize(
+        "link,navigation", [("[Panel]({})", True), ("![]({})", False), ("[panel]: <{}>", False)]
+    )
+    def test_generated_file_cannot_satisfy_a_public_destination(self, link, navigation, tmp_path):
         tracked = _tracked_paths()
         page = Path("README.md")
         generator = Path("scripts/render_manuscript.py")
         (tmp_path / generator.parent).mkdir()
         (tmp_path / generator).touch()
         (tmp_path / page).write_text(link.format(f"{generator}#source"))
-        assert _public_links(tmp_path, page, tracked) == {generator}
+        expected = [f"{generator}#source"] if navigation else []
+        assert _public_links(tmp_path, page, tracked) == expected
         (tmp_path / generator).unlink()
         with pytest.raises(AssertionError, match="is missing"):
             _public_links(tmp_path, page, tracked)

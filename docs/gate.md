@@ -34,16 +34,19 @@ one is its own reviewed migration rather than a side effect of this gate.
 the checkout. A generated file on disk cannot satisfy a public link. Link to
 the [renderer](../scripts/render_manuscript.py) from authoring guides and
 write generated paths as inline code. The [manuscript guide](manuscript/README.md)
-links to the opening sections and the tracked [figure registry](../output/figures/figure_registry.json).
+must link to the opening sections in reading order and to the tracked
+[figure registry](../output/figures/figure_registry.json). Images and reference
+definitions are checked as destinations. Only inline links count toward those routes.
 
 Inside those sections, image paths refer to the renderer's staging area.
 The docs tests check the authored paths and exercise the native reader with
 the generated files absent. They need no prior build. `./gate.sh manuscript-check`
 generates and validates the panels without Pandoc. For the full handoff, run
 `./gate.sh manuscript`. Its post-render tests check the configured outputs
-against the full receipt, match HTML figure references and embedded images
-to the authored sections and staged PNGs, and verify that removing each
-PNG from a temporary copy breaks its link. To check an existing build without
+against the full receipt. They compare the order of figure links, embedded
+images and rewritten source URLs in the standalone HTML with the authored
+sections and staged PNGs. Removing each PNG from a temporary copy must break
+the corresponding link. To check an existing build without
 regenerating files, run `uv run python -m pytest -q tests/staged_manuscript_links.py`.
 
 ## CI shape

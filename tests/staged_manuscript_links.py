@@ -5,31 +5,44 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 import shutil
-from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import pytest
 
 from scripts import render_manuscript as renderer
 
 
-class _EmbeddedPanels(HTMLParser):
-    """Read Pandoc's labelled figures independently of line breaks and attribute order."""
+class _ManuscriptHTML(HTMLParser):
+    """Retain section identity and reading order for each figure and link."""
 
     def __init__(self):
         super().__init__()
-        self.label = None
+        self.section = self.label = None
+        self.sections = []
+        self.figures = []
         self.panels = {}
-        self.references = Counter()
+        self.links = []
+        self.ids = set()
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
-        if tag == "figure":
-            self.label = attributes.get("id")
-        elif tag == "a" and attributes.get("href", "").startswith("#fig:"):
-            self.references[attributes["href"][1:]] += 1
+        if "id" in attributes:
+            self.ids.add(attributes["id"])
+        if tag == "h1" and attributes.get("id", "").startswith("sec:"):
+            self.section = attributes["id"].removeprefix("sec:")
+            self.sections.append(self.section)
+        elif tag == "figure":
+            assert attributes.get("id"), f"unlabelled figure in {self.section}"
+            self.label = attributes["id"]
+            self.figures.append((self.section, self.label))
+        elif tag == "a" and "href" in attributes:
+            href = attributes["href"]
+            assert href.startswith("#") or urlsplit(href).scheme, f"unresolved local link: {href}"
+            self.links.append((self.section, href))
         elif tag == "img" and self.label:
             assert self.label not in self.panels, f"duplicate image for {self.label}"
             prefix, _, data = attributes["src"].partition(",")
@@ -39,6 +52,39 @@ class _EmbeddedPanels(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "figure":
             self.label = None
+
+
+def _check_html_links(html, sources, registry):
+    """Check Pandoc references and the renderer's standalone repository URLs."""
+    assert html.sections == [s.label for s in sources]
+    assert html.figures == [
+        (s.label, f"fig:{block['label']}")
+        for s in sources for block in renderer.FIGURE_BLOCK_RE.finditer(s.text)
+    ]
+    assert html.panels.keys() == registry.keys()
+    assert {href[1:] for _, href in html.links if href.startswith("#")} <= html.ids
+    references = [(s, href[1:]) for s, href in html.links if href.startswith("#fig:")]
+    assert {label for _, label in references} == registry.keys()
+    assert references == [
+        (s.label, key) for s in sources
+        for key in renderer.CITATION_RE.findall(renderer.FENCE_RE.sub("", s.text))
+        if key.startswith("fig:")
+    ]
+
+    prefix = renderer._pyproject()["project"]["urls"]["Homepage"].rstrip("/") + "/blob/main/"
+    expected = []
+    for source in sources:
+        prose = renderer.FENCE_RE.sub("", source.text)
+        for href in re.findall(r"(?<!!)\[[^\]]*\]\((\.\.?/[^)\s]+)\)", prose):
+            url = urlsplit(href)
+            target = (source.path.parent / unquote(url.path)).resolve()
+            assert target.is_file()
+            path = target.relative_to(renderer.REPO_ROOT).as_posix()
+            expected.append((source.label, prefix + url._replace(path=path).geturl()))
+    actual = [(s, href) for s, href in html.links if href.startswith(prefix)]
+    assert actual == expected
+    assert ("symbols_glossary", prefix + "src/active_inference/core/generative_model.py") in actual
+    assert ("symbols_glossary", prefix + "docs/topics/generative_models.md") in actual
 
 
 class TestStagedManuscript:
@@ -59,7 +105,7 @@ class TestStagedManuscript:
 
         formats = renderer._format_settings(config)
         assert receipt["formats"] == [item["format"] for item in receipt["outputs"]] == formats
-        html = _EmbeddedPanels()
+        html = _ManuscriptHTML()
         for item in receipt["outputs"]:
             fmt = item["format"]
             output = renderer.BUILD_DIR / (renderer._slug(config) + renderer.FORMAT_SUFFIX[fmt])
@@ -71,15 +117,8 @@ class TestStagedManuscript:
             if fmt == "html":
                 html.feed(data.decode("utf-8"))
                 html.close()
+                _check_html_links(html, sources, registry)
 
-        if "html" in formats:
-            assert html.panels.keys() == registry.keys()
-            assert html.references == Counter(
-                key for source in sources
-                for key in renderer.CITATION_RE.findall(renderer.FENCE_RE.sub("", source.text))
-                if key.startswith("fig:")
-            )
-            assert html.references.keys() <= html.panels.keys()
         for label, entry in registry.items():
             name = Path(entry["filename"])
             image = renderer.REGISTRY_PATH.parent / name

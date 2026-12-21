@@ -91,16 +91,24 @@ class TestStagedManuscript:
     def test_full_render_binds_authored_panels_to_embedded_images(self):
         root = Path(__file__).resolve().parents[1]
         assert renderer.REPO_ROOT == root
+        receipt_path = renderer.BUILD_DIR / "render-receipt.json"
+        for path in (renderer.CONFIG_PATH, renderer.REGISTRY_PATH, receipt_path):
+            assert path.resolve() == path and path.is_file(), path
         config = renderer._load_yaml(renderer.CONFIG_PATH)
         sources = renderer.load_sections(renderer.admitted_sources())
         pages = renderer.opening_pages(config, sources)
         registry = renderer.validate_figures(sources)
-        receipt = json.loads((renderer.BUILD_DIR / "render-receipt.json").read_bytes())
+        receipt = json.loads(receipt_path.read_bytes())
         assert receipt["ok"] and receipt["checked_only"] is False
         assert receipt["figures"] == sorted(registry)
         assert pages and set(receipt["opening_sha256"]) == set(pages)
-        assert [item["path"] for item in receipt["sections"]] == [
-            source.path.relative_to(root).as_posix() for source in sources
+        assert receipt["sections"] == [
+            {
+                "path": source.path.relative_to(root).as_posix(),
+                "label": f"sec:{source.label}",
+                "heading": source.heading,
+            }
+            for source in sources
         ]
 
         formats = renderer._format_settings(config)
@@ -110,7 +118,7 @@ class TestStagedManuscript:
             fmt = item["format"]
             output = renderer.BUILD_DIR / (renderer._slug(config) + renderer.FORMAT_SUFFIX[fmt])
             assert item["path"] == output.relative_to(root).as_posix()
-            assert output.is_file() and not output.is_symlink()
+            assert output.is_file() and output.resolve() == output
             data = output.read_bytes()
             assert data and len(data) == item["bytes"]
             assert hashlib.sha256(data).hexdigest() == item["sha256"]
@@ -123,7 +131,7 @@ class TestStagedManuscript:
             name = Path(entry["filename"])
             image = renderer.REGISTRY_PATH.parent / name
             assert name == Path("manuscript") / f"{name.stem}.png"
-            assert image.is_file() and not image.is_symlink()
+            assert image.is_file() and image.resolve() == image
             payload = image.read_bytes()
             assert payload
             assert hashlib.sha256(payload).hexdigest() == receipt["opening_sha256"][name.stem]

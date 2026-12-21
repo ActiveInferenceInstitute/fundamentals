@@ -60,6 +60,7 @@ def _public_links(
     text = (root / page).read_text(encoding="utf-8")
     text = re.sub(r"^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[ \t]*$", "", text, flags=re.M | re.S)
     text = re.sub(r"(`+)[^`\n]*\1", "", text)
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     links = re.compile(
         r"(?P<image>!)?\[[^\]]*\]\(\s*(?P<href><[^>]+>|(?:[^\s()]|\([^()]*\))+)"
         r"""(?:\s+["'][^"']*["'])?\s*\)"""
@@ -428,7 +429,9 @@ class TestDocumentationLinks:
         generator = Path("scripts/render_manuscript.py")
         (tmp_path / generator.parent).mkdir()
         (tmp_path / generator).touch()
-        (tmp_path / page).write_text(link.format(f"{generator}#source"))
+        (tmp_path / page).write_text(
+            f"<!-- [Hidden]({generator}) -->\n" + link.format(f"{generator}#source")
+        )
         expected = [f"{generator}#source"] if navigation else []
         assert _public_links(tmp_path, page, tracked) == expected
         (tmp_path / generator).unlink()

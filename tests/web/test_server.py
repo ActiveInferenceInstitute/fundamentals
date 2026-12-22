@@ -196,6 +196,16 @@ class TestMarkdownConverter:
         assert "<th>a</th>" in html
         assert "<td>1</td>" in html
 
+    def test_urls_cannot_break_out_of_an_attribute(self):
+        html = web_server._md_to_html('![x](" onerror="alert(1))')
+        assert '" onerror="' not in html
+        assert 'src="&quot; onerror=&quot;alert(1"' in html
+
+    def test_non_web_schemes_are_neutralized(self):
+        html = web_server._md_to_html("[x](javascript:alert(1))")
+        assert 'href="#"' in html
+        assert "javascript:" not in html
+
 
 class TestRunEndpoint:
     def test_run_invalid_script_returns_error(self, server):

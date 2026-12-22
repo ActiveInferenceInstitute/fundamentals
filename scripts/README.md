@@ -56,7 +56,7 @@ uv run python scripts/validate_book_topic_coverage.py
 uv run python scripts/validate_book_topic_coverage.py --require-rendered
 uv run python scripts/validate_orchestrator_contracts.py
 uv run python scripts/validate_orchestrator_provenance.py
-uv run python scripts/validate_source_spine.py --require-pdf
+uv run python scripts/validate_source_spine.py
 uv run python scripts/validate_raw_data_exports.py --root output/data --chapters 1 2 3 4 5 6 7 8 9 10 11 12 13 14
 uv run python scripts/validate_raw_data_exports.py --root output/data
 
@@ -168,6 +168,6 @@ needs `pandoc` and `xelatex` on the runner; the batch renderers (`run_all_figure
 `export_notebooks.py`, the `run_all_chapter_*.sh` wrappers) write the gitignored
 `output/` trees of a working copy; the full `uv run pytest` suite renders every
 chapter, extras, and demo orchestrator through its `--save` CLI in a temporary
-root and stays a local gate; `--require-pdf` forms need the machine-local
-inspected source PDF; and `validate_raw_data_exports.py` needs generated
-sidecars, which are gitignored.
+root and stays a local gate; `--require-pdf` needs
+`FUNDAMENTALS_SOURCE_PDF` to name a local copy of the inspected PDF; and
+`validate_raw_data_exports.py` needs generated sidecars, which are gitignored.

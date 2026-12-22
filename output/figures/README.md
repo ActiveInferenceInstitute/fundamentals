@@ -52,7 +52,7 @@ python scripts/validate_rendered_figures.py --root output/figures
 python scripts/validate_book_topic_coverage.py --require-rendered
 
 # check the inspected PDF ledger: Ch.1-14, Appendices A-D, no Ch.15
-python scripts/validate_source_spine.py --require-pdf
+python scripts/validate_source_spine.py
 
 # render all extras through the shared menu runner
 python -m active_inference.menu --extras

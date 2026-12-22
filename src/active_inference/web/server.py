@@ -455,7 +455,21 @@ def _md_to_html(md: str) -> str:
 
     def esc(s: str) -> str:
         """Support request handling for the local chapter browser UI."""
-        return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+        return (
+            s.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace('"', "&quot;")
+        )
+
+    def safe_url(url: str) -> str:
+        """Keep relative links and http(s)/mailto; neutralize other schemes."""
+        candidate = url.strip()
+        if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", candidate):
+            if re.match(r"^(?:https?|mailto):", candidate, re.IGNORECASE):
+                return candidate
+            return "#"
+        return candidate
 
     def inline(line: str) -> str:
         # protect code spans first
@@ -473,11 +487,20 @@ def _md_to_html(md: str) -> str:
             i += 1
         text = "".join(out)
         # images: ![alt](src)
-        text = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)",
-                      r'<img alt="\1" src="\2">', text)
+        text = re.sub(
+            r"!\[([^\]]*)\]\(([^)]+)\)",
+            lambda m: f'<img alt="{m.group(1)}" src="{safe_url(m.group(2))}">',
+            text,
+        )
         # links: [text](href)
-        text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)",
-                      r'<a href="\2" target="_blank" rel="noopener">\1</a>', text)
+        text = re.sub(
+            r"\[([^\]]+)\]\(([^)]+)\)",
+            lambda m: (
+                f'<a href="{safe_url(m.group(2))}" target="_blank" '
+                f'rel="noopener">{m.group(1)}</a>'
+            ),
+            text,
+        )
         # bold / italic
         text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
         text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", text)

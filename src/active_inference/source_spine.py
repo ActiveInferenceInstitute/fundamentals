@@ -1,7 +1,7 @@
 """PDF-derived source spine for Namjoshi's *Fundamentals of Active Inference*.
 
 The ledger is intentionally static. It records the table-of-contents surface of
-``/Users/4d/Documents/Namjoshi_2025_v5_Fundamentals_of_Active_Inference.pdf``
+``Namjoshi_2025_v5_Fundamentals_of_Active_Inference.pdf``
 as inspected for this companion repository: Chapters 1-14 and Appendices A-D.
 It is not a claim that every section has a numerically exact worked example.
 Validators use it to prevent invented chapters and silent appendix drift.
@@ -9,10 +9,14 @@ Validators use it to prevent invented chapters and silent appendix drift.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 
-SOURCE_PDF_PATH = "/Users/4d/Documents/Namjoshi_2025_v5_Fundamentals_of_Active_Inference.pdf"
+# The PDF is not distributed here. Point this variable at a local copy to use --require-pdf.
+SOURCE_PDF_PATH = os.environ.get(
+    "FUNDAMENTALS_SOURCE_PDF", "Namjoshi_2025_v5_Fundamentals_of_Active_Inference.pdf"
+)
 SOURCE_PDF_PAGES = 1153
 SOURCE_PDF_BUILD_DATE = "2025-03-20"
 

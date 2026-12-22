@@ -21,7 +21,7 @@ example.
 
 | Symbol | Purpose |
 |---|---|
-| `SOURCE_PDF_PATH` | Absolute path to the inspected local PDF. |
+| `SOURCE_PDF_PATH` | Path to a local copy of the inspected PDF, read from `FUNDAMENTALS_SOURCE_PDF`. |
 | `SOURCE_PDF_PAGES` | Expected page count, currently 1153. |
 | `SOURCE_PDF_BUILD_DATE` | Expected PDF build date, currently 2025-03-20. |
 | `SourceChapter` | Dataclass for one chapter number, title, and section tuple. |

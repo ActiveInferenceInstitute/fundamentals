@@ -65,7 +65,7 @@ python scripts/validate_raw_data_exports.py --root output/data --chapters 1 2 3 
 python scripts/validate_raw_data_exports.py --root output/data
 python scripts/validate_book_topic_coverage.py --require-rendered
 python scripts/validate_orchestrator_provenance.py
-python scripts/validate_source_spine.py --require-pdf
+python scripts/validate_source_spine.py
 
 # Or by chapter
 python scripts/run_all_figures.py --chapters 1

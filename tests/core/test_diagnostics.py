@@ -162,6 +162,11 @@ class TestKL:
         kl_closed = gaussian_kl_univariate(1.0, 1.0, 0.0, 2.0)
         assert kl_grid == pytest.approx(kl_closed, rel=1e-3)
 
+    def test_kl_rejects_mismatched_grid_shape(self) -> None:
+        # p and q agree, but x_grid has a different length.
+        with pytest.raises(ValueError, match="share shape"):
+            grid_kl_divergence(np.array([0.5, 0.5]), np.array([0.3, 0.7]), np.array([0.0, 1.0, 2.0]))
+
     def test_kl_inf_when_q_zero_where_p_positive(self) -> None:
         x = np.linspace(0, 1, 11)
         p = np.ones_like(x) / 1.0

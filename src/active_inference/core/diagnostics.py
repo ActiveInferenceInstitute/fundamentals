@@ -93,7 +93,7 @@ def grid_kl_divergence(p: np.ndarray, q: np.ndarray, x_grid: np.ndarray) -> floa
     p = np.asarray(p, dtype=float)
     q = np.asarray(q, dtype=float)
     x_grid = np.asarray(x_grid, dtype=float)
-    if p.shape != q.shape != x_grid.shape:
+    if p.shape != q.shape or q.shape != x_grid.shape:
         raise ValueError("p, q, x_grid must share shape")
     integrand = np.zeros_like(p)
     pos = p > 0

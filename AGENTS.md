@@ -223,9 +223,12 @@ uv run pytest --cov=active_inference --cov-report=term-missing
 ```
 
 Coverage floor: 90.69901236935469% for `src/active_inference/` (excluding thin
-wrappers that mainly glue imports), enforced by `./gate.sh full` through
-`[tool.coverage.report] fail_under`. Measured over that exact selection:
-`uv run python -m pytest -q --cov=active_inference` (90.69901236935469%).
+wrappers that mainly glue imports). `./gate.sh full` writes a JSON coverage
+report and runs `scripts/check_coverage_floor.py`, which compares the total to
+`[tool.coverage.report] fail_under` as floats; pytest-cov's own check rounds the
+threshold to whole percent, so it cannot enforce a floor with decimals.
+Measured over that exact selection:
+`uv run python -m pytest -q --cov=active_inference` (90.77572154568990%).
 
 ## How to Add a New Example
 

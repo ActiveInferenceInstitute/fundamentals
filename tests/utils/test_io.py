@@ -9,6 +9,7 @@ import pytest
 
 from active_inference.utils.io import (
     default_data_dir,
+    default_demo_figure_dir,
     default_figure_dir,
     ensure_dir,
 )
@@ -38,6 +39,27 @@ class TestPaths:
         monkeypatch.setenv("ACTIVE_INFERENCE_DATA_DIR", str(tmp_path / "raw"))
         assert default_figure_dir() == tmp_path / "figs"
         assert default_data_dir() == tmp_path / "raw"
+
+
+class TestDemoFigureDir:
+    def test_places_slug_under_demo(self) -> None:
+        out = default_demo_figure_dir("eye_saccades")
+        assert out == default_figure_dir() / "demo" / "eye_saccades"
+
+    def test_honors_figure_dir_override(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("ACTIVE_INFERENCE_FIGURE_DIR", str(tmp_path / "figs"))
+        assert default_demo_figure_dir("bicycle") == tmp_path / "figs" / "demo" / "bicycle"
+
+    def test_strips_whitespace_and_replaces_separators(self) -> None:
+        out = default_demo_figure_dir("  drone/flight  ")
+        assert out.name == "drone_flight"
+        assert out.parent.name == "demo"
+
+    def test_rejects_empty_slug(self) -> None:
+        with pytest.raises(ValueError, match="empty"):
+            default_demo_figure_dir("   ")
 
 
 class TestEnsureDir:

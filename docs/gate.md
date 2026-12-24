@@ -16,7 +16,7 @@ never restates a command that runs elsewhere.
 |---|---|---|
 | `lint` | `uv run ruff check .` | `lint` |
 | `fast` | `uv run python -m pytest -q tests/core tests/estimators tests/utils tests/visualizations tests/web tests/test_*.py` | `tests (py3.11)`, `tests (py3.14)` |
-| `full` | `uv run python -m pytest -q` | local only |
+| `full` | `uv run python -m pytest -q --cov=active_inference --cov-report=term-missing --cov-report=json:.coverage.json` then `uv run python scripts/check_coverage_floor.py .coverage.json` | local only |
 | `docs` | `uv run python -m pytest -q tests/test_documentation_contracts.py tests/test_method_documentation_contracts.py` | local fast path (a strict subset of `fast`) |
 | `contract` | `uv run python scripts/check_education_contract.py` | local only |
 | `validators` | the orchestrator-contract, provenance, book-topic, source-spine, and rendered-figure validators | `repository validators` |
@@ -27,6 +27,12 @@ never restates a command that runs elsewhere.
 
 There is no `types` arm: `pyproject.toml` configures no type checker, and adding
 one is its own reviewed migration rather than a side effect of this gate.
+
+`full` writes a JSON coverage report and then runs
+`scripts/check_coverage_floor.py`, which compares the total to
+`[tool.coverage.report] fail_under` as floats. pytest-cov's own check rounds to
+the configured `precision` (whole percent by default), so a floor with decimals
+could not fail there.
 
 ## Documentation links
 

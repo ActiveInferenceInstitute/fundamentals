@@ -49,6 +49,12 @@ class TestNonNegativeScalar:
         with pytest.raises(ValueError):
             require_non_negative_scalar(-0.1)
 
+    def test_rejects_non_finite(self) -> None:
+        with pytest.raises(ValueError, match="finite"):
+            require_non_negative_scalar(np.inf)
+        with pytest.raises(ValueError, match="finite"):
+            require_non_negative_scalar(np.nan)
+
 
 class TestUnitInterval:
     def test_strict_open(self) -> None:
@@ -61,6 +67,18 @@ class TestUnitInterval:
     def test_inclusive_endpoints(self) -> None:
         assert require_in_unit_interval(0.0, inclusive=True) == 0.0
         assert require_in_unit_interval(1.0, inclusive=True) == 1.0
+
+    def test_inclusive_rejects_out_of_range(self) -> None:
+        with pytest.raises(ValueError, match=r"\[0, 1\]"):
+            require_in_unit_interval(-0.1, inclusive=True)
+        with pytest.raises(ValueError, match=r"\[0, 1\]"):
+            require_in_unit_interval(1.5, inclusive=True)
+
+    def test_rejects_non_finite(self) -> None:
+        with pytest.raises(ValueError, match="finite"):
+            require_in_unit_interval(np.inf)
+        with pytest.raises(ValueError, match="finite"):
+            require_in_unit_interval(np.nan)
 
 
 class TestIntAtLeast:
@@ -122,6 +140,15 @@ class TestSameLength:
     def test_matching(self) -> None:
         require_same_length(np.zeros(5), np.zeros(5), np.zeros(5))
 
+    def test_no_arrays_is_a_no_op(self) -> None:
+        require_same_length()
+
+    def test_named_mismatch_names_the_arrays(self) -> None:
+        with pytest.raises(ValueError, match="left has 5 rows"):
+            require_same_length(
+                np.zeros(5), np.zeros(4), names=("left", "right")
+            )
+
     def test_mismatch_raises(self) -> None:
         with pytest.raises(ValueError, match="length mismatch"):
             require_same_length(np.zeros(5), np.zeros(4))
@@ -144,6 +171,10 @@ class TestDesignMatrix:
     def test_1d_promotes_to_2d(self) -> None:
         out = require_design_matrix(np.zeros(7))
         assert out.shape == (7, 1)
+
+    def test_rejects_three_dimensional_input(self) -> None:
+        with pytest.raises(ValueError, match="1-D or 2-D"):
+            require_design_matrix(np.zeros((2, 3, 4)))
 
     def test_n_features_check(self) -> None:
         with pytest.raises(ValueError, match="columns"):

@@ -222,8 +222,10 @@ uv run python scripts/validate_notebook_exports.py
 uv run pytest --cov=active_inference --cov-report=term-missing
 ```
 
-Coverage targets: 90%+ for `src/active_inference/` (excluding thin wrappers
-that mainly glue imports).
+Coverage floor: 90.69901236935469% for `src/active_inference/` (excluding thin
+wrappers that mainly glue imports), enforced by `./gate.sh full` through
+`[tool.coverage.report] fail_under`. Measured over that exact selection:
+`uv run python -m pytest -q --cov=active_inference` (90.69901236935469%).
 
 ## How to Add a New Example
 

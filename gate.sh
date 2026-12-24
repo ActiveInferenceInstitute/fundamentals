@@ -57,9 +57,12 @@ arm_fast() {
 }
 
 arm_full() {
-    # --cov makes the [tool.coverage.report] fail_under floor apply to the full
-    # suite; without it the documented 90%+ target was never enforced.
-    uv run python -m pytest -q --cov=active_inference --cov-report=term-missing
+    # --cov makes coverage apply to the full suite. pytest-cov's own fail_under
+    # rounds to whole percent, so the declared floor is enforced at full
+    # precision by check_coverage_floor.py against the JSON total.
+    uv run python -m pytest -q --cov=active_inference \
+        --cov-report=term-missing --cov-report=json:.coverage.json
+    uv run python scripts/check_coverage_floor.py .coverage.json
 }
 
 arm_docs() {

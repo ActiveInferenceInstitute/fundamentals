@@ -22,6 +22,7 @@ in `chapters/` and validation utilities for chapter/extras artifacts.
 | `validate_gnn_spec.py` | Validate `specs/weather_pomdp.gnn.md` with the parser revision pinned in `specs/gnn-pin.json` and require the pinned parser to agree with `active_inference.gnn_spec`. Needs a pinned runtime (`--gnn-runtime`/`GNN_RUNTIME_PYTHON`) or checkout (`--gnn-root`/`GNN_ROOT`); exits 2 when neither is available, or when the pin's tag/revision binding cannot be verified (recorded as `provenance-unverified`, never a pass). |
 | `render_manuscript.py` | The authoritative manuscript path: validate `docs/manuscript/variables.yaml` against its repository producers, bind `output/figures/figure_registry.json` to the `::: {#fig:...}` blocks, resolve `[@key]` citations, then render the formats enabled in `docs/manuscript/config.yaml`. `--check` stops after validation and needs no Pandoc. |
 | `check_education_contract.py` | Validate the Education pointer and bundle using the unchanged checker under `vendor/education_contract/`. |
+| `check_coverage_floor.py` | Compare the `full` arm's JSON coverage total against `[tool.coverage.report] fail_under` as floats; the gate runs it because pytest-cov rounds the threshold to whole percent. |
 | `run_all_chapter_01.sh` | Bash wrapper invoking `run_all_figures.py --chapters 1`. |
 | `run_all_chapter_02.sh` | Same for Chapter 2. |
 | `run_all_chapter_03.sh` | Same for Chapter 3. |

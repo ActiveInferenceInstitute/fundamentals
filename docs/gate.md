@@ -130,7 +130,7 @@ selection.
 |---|---|---|---|
 | `lint` | 0.05 s | 0.12 s | Ruff cache warm in both; the arm adds a shell wrapper |
 | `fast` | 41.0 s | 41.0 s | 66.6 s on the first run, which builds the matplotlib font cache |
-| `docs` | 1.02 s | 0.93 s | 19 tests |
+| `docs` | 1.02 s | 0.93 s | 25 tests |
 | `validators` | 2.91 s | 2.81 s | 52 tracked artifacts |
 | `manuscript-check` | — | 0.08 s | new arm; did not exist before |
 | `manuscript` | — | 4.13 s | new arm; HTML and PDF in one run |

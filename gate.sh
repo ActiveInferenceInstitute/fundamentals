@@ -134,7 +134,7 @@ check_gnn_importer() {
     fi
     if [[ -z "${GNN_SOURCE_MANIFEST:-}" ]]; then
         curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-            "$assets/v6.0.0-source-manifest.json" --output "$manifest"
+            "https://raw.githubusercontent.com/ActiveInferenceInstitute/Generalized_Notation_Notation/56024aa2ba7a07864eb9c985df2d23dc1914392d/interop/v6.0.0-fe5f9cc0-source-manifest.json" --output "$manifest"
     fi
 
     # Verify the standalone reader before executing it or importing GNN.
@@ -155,9 +155,9 @@ exec(compile(code, str(bootstrap), "exec"), reader.__dict__)
 raise SystemExit(reader.main([
     "check", "--repo", ".", "--require-pointer",
     "--workflow", ".github/workflows/ci.yml", "--job", "gnn-conformance",
-    "--expected-tag", "v6.0.0", "--expected-commit", "574a43ed25670d52e1e6c0a8418ab25cb2f47041",
+    "--expected-tag", "v6.0.0", "--expected-commit", "fe5f9cc0d717e71e3855e0029843da4cc98ef3d4",
     "--source-manifest", str(manifest),
-    "--source-manifest-sha256", "2913aceadb5d3396b718cef1f4185bd9e0eff4fd85c141167a4ec3cfbc1e5d03",
+    "--source-manifest-sha256", "1b11d90e06f1580e8a99b276fd5861ddb5b3c73d80bdd4352d2f3543ec5335b7",
 ]))
 PYTHON
 }

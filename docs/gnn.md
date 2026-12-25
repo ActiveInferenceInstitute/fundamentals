@@ -17,7 +17,7 @@ commands, and exactly what each check proves.
 | Path | Role |
 |---|---|
 | [`specs/weather_pomdp.gnn.md`](../specs/weather_pomdp.gnn.md) | The GNN declaration: `A` (3×4 likelihood), `D` (uniform prior), the four declared variables, the equations, and the ontology annotations. Hand-authored; it is the canonical statement of the model's structure and parameters. |
-| [`specs/gnn-pin.json`](../specs/gnn-pin.json) | The pin record: upstream repository, tag `v6.0.0`, commit `574a43ed25670d52e1e6c0a8418ab25cb2f47041`, declared language version, recording date, and SHA-256 digests of the parser files the document was reviewed against. |
+| [`specs/gnn-pin.json`](../specs/gnn-pin.json) | The pin record: upstream repository, tag `v6.0.0`, commit `fe5f9cc0d717e71e3855e0029843da4cc98ef3d4`, declared language version, recording date, and SHA-256 digests of the parser files the document was reviewed against. |
 | [`src/active_inference/gnn_spec.py`](../src/active_inference/gnn_spec.py) | NumPy-backed reader independent of the upstream parser: sections, declared variables, `A`/`D` reshaped to the declared dimensions, `ModelParameters` scalars, and the pin. Not part of the package `__all__`. |
 | [`scripts/gnn_parser_probe.py`](../scripts/gnn_parser_probe.py) | The only module that imports the upstream `gnn` package; runs as a subprocess under the pinned revision. |
 | [`scripts/validate_gnn_spec.py`](../scripts/validate_gnn_spec.py) | The pinned-parser validator: materializes the pinned commit, verifies parser digests, and requires the pinned parser and the local reader to agree. |

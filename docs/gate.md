@@ -63,7 +63,8 @@ interpreter), `tests` on every declared Python version (3.11 through 3.14),
 `full coverage`, `repository validators` (which also runs `docs`, `contract`, and
 `manuscript-check`), `manuscript render` (which installs Pandoc 3.1.3, matching
 pandoc-crossref 0.3.16.0a, and TeX before running `manuscript`), and
-`gnn conformance (pinned)`. Every job installs `uv` and its interpreter through
+`gnn conformance (pinned)`. Both manuscript formats disable syntax highlighting
+with `--no-highlight` on Pandoc 3.1.3. Every job installs `uv` and its interpreter through
 the shared composite step
 `ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448`,
 installs the locked environment once with `uv sync --locked`, and then calls the
@@ -78,9 +79,11 @@ from `specs/gnn-pin.json` and the digest of `specs/gnn-runtime-requirements.txt`
 Changing either provisions a fresh environment without changing older cache
 entries. The gate hashes and installs the same snapshot of the requirements
 file, so editing the file after the snapshot is taken cannot put new helper
-versions under the old cache key. It installs the exact helper versions with
-`--require-hashes` and the pinned parser with `--no-deps` before writing the
-cache marker. It verifies the release bootstrap and source manifest before
+versions under the old cache key. Only one process provisions a cache key at a
+time. A waiting run reuses the completed runtime, or fails without touching it
+if the lock is still busy after five minutes. The gate installs the exact
+helper versions with `--require-hashes` and the pinned parser with `--no-deps`
+before writing the cache marker. It verifies the release bootstrap and source manifest before
 admitting the installed Git origin and GNN package bytes. CI keeps the cache on the runner with
 `GATE_CACHE=${{ runner.temp }}/gate-cache`. Set `GNN_RUNTIME_PYTHON` to use
 an existing pinned interpreter. For offline runs, also supply the two [release

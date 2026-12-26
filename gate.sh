@@ -101,39 +101,71 @@ provision_gnn_runtime() (
         return 0
     fi
 
-    local repo commit
-    read -r repo commit <<<"$(
-        uv run python -c \
-            'import json, sys; pin = json.load(open(sys.argv[1])); print(pin["repository"], pin["commit"])' \
-            "$GNN_PIN"
-    )"
-
     # Hash and install the same private copy even if the checkout changes.
     snapshot_dir=$(mktemp -d "${TMPDIR:-/tmp}/fundamentals-gnn.XXXXXXXX") || return
     requirements_snapshot="$snapshot_dir/gnn-runtime-requirements.txt"
     trap 'rm -f -- "$requirements_snapshot"; rmdir -- "$snapshot_dir"' EXIT
     cp -- "$GNN_REQUIREMENTS" "$requirements_snapshot" || return
 
-    local fingerprint runtime
-    fingerprint=$(uv run python -c \
-        'import hashlib, sys; print(sys.argv[1] + ":" + hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest())' \
-        "$commit" "$requirements_snapshot") || return
-    runtime="$GATE_CACHE/gnn-runtime-${fingerprint/:/-}"
-    if [[ ! -x "$runtime/bin/python" || ! -f "$runtime/.fundamentals-gnn-ready" ]] \
-        || [[ "$(<"$runtime/.fundamentals-gnn-ready")" != "$fingerprint" ]]; then
-        mkdir -p "$GATE_CACHE" || return
-        # Do not retain installed packages when provisioning: --require-hashes
-        # verifies artifacts at install time, not packages already present.
-        uv venv --python 3.12 "$runtime" >/dev/null || return
-        # The validator verifies physical package paths. Copy the files into
-        # this runtime so UV_LINK_MODE=symlink cannot send imports elsewhere.
-        uv pip install --python "$runtime/bin/python" --link-mode=copy \
-            --require-hashes -r "$requirements_snapshot" >/dev/null || return
-        uv pip install --python "$runtime/bin/python" --link-mode=copy --no-deps \
-            "generalized-notation-notation @ git+${repo}@${commit}" >/dev/null || return
-        printf '%s\n' "$fingerprint" > "$runtime/.fundamentals-gnn-ready" || return
-    fi
-    printf '%s\n' "$runtime/bin/python"
+    uv run python - "$GNN_PIN" "$requirements_snapshot" "$GATE_CACHE" <<'PYTHON'
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+pin_path, requirements, cache = map(Path, sys.argv[1:])
+pin = json.loads(pin_path.read_text(encoding="utf-8"))
+commit = pin["commit"]
+digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
+fingerprint = f"{commit}:{digest}".encode("ascii")
+runtime = cache / f"gnn-runtime-{commit}-{digest}"
+python = runtime / "bin/python"
+ready = runtime / ".fundamentals-gnn-ready"
+cache.mkdir(parents=True, exist_ok=True)
+
+# Keep the lock file beside the runtime so uv cannot replace it. Never unlink
+# it: concurrent callers must lock the same inode, even between installs.
+lock_path = cache / f"{runtime.name}.lock"
+with lock_path.open("a") as lock:
+    deadline = time.monotonic() + 300
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise SystemExit(f"gnn: timed out waiting for runtime lock: {lock_path}")
+            time.sleep(min(0.1, remaining))
+
+    # A previous installer may have finished while this run was waiting.
+    if not (os.access(python, os.X_OK) and ready.is_file()
+            and ready.read_bytes().rstrip(b"\n") == fingerprint):
+        def uv(*args):
+            # Keep the lock held until uv exits even if this process is killed.
+            try:
+                subprocess.run(
+                    ["uv", *args], stdout=subprocess.DEVNULL,
+                    pass_fds=(lock.fileno(),), check=True,
+                )
+            except subprocess.CalledProcessError as exc:
+                raise SystemExit(exc.returncode) from exc
+
+        # Hash checking applies to installed artifacts, not retained packages.
+        uv("venv", "--python", "3.12", runtime)
+        # Copy the physical package files so the validator can verify them.
+        uv("pip", "install", "--python", python, "--link-mode=copy",
+           "--require-hashes", "-r", requirements)
+        uv("pip", "install", "--python", python, "--link-mode=copy", "--no-deps",
+           f"generalized-notation-notation @ git+{pin['repository']}@{commit}")
+        ready.write_bytes(fingerprint + b"\n")
+
+print(python)
+PYTHON
 )
 
 check_gnn_importer() {

@@ -550,6 +550,7 @@ def _pandoc_command(
     fmt: str,
     config: dict[str, Any],
     header: Path | None,
+    highlight_option: str = "--no-highlight",
 ) -> list[str]:
     """Return the pandoc argv for one format."""
     paper = config.get("paper") or {}
@@ -564,7 +565,7 @@ def _pandoc_command(
         "--standalone",
         "--number-sections",
         *([] if paper.get("frontmatter") else ["--toc", "--toc-depth=2"]),
-        "--syntax-highlighting=none",
+        highlight_option,
         "--fail-if-warnings",
         f"--resource-path={MANUSCRIPT_DIR}:{REPO_ROOT}",
         "--metadata",
@@ -732,6 +733,10 @@ def build(check: bool) -> dict[str, Any]:
         _tool("xelatex", "render the manuscript PDF")
     receipt["pandoc"] = _pandoc_version()
     receipt["pandoc_crossref"] = True
+    help_text = subprocess.check_output(["pandoc", "--help"], text=True)
+    highlight_option = (
+        "--syntax-highlighting=none" if "--syntax-highlighting" in help_text else "--no-highlight"
+    )
 
     build_dir = BUILD_DIR
     build_dir.mkdir(parents=True, exist_ok=True)
@@ -769,10 +774,10 @@ def build(check: bool) -> dict[str, Any]:
         for fmt in formats:
             output = build_dir / f"{slug}{FORMAT_SUFFIX[fmt]}"
             command = _pandoc_command(
-                combined=combined, output=output, fmt=fmt, config=config, header=header
+                combined=combined, output=output, fmt=fmt, config=config, header=header,
+                highlight_option=highlight_option,
             )
             if fmt == "html":
-                help_text = subprocess.check_output(["pandoc", "--help"], text=True)
                 command.append("--math-method=mathml" if "--math-method=" in help_text else "--mathml")
             completed = subprocess.run(command, capture_output=True, text=True)
             if completed.returncode != 0:

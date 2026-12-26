@@ -15,10 +15,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Every job installs the shared composite setup step once and then invokes one
-# arm of ./gate.sh. The gate owns each command, so a job never restates a
-# command that runs elsewhere, and a local `./gate.sh <arm>` runs exactly what
-# CI runs. See docs/gate.md for the arm list and the measured arm times.
+# Every job installs the shared composite setup step once and then invokes the
+# arm(s) of ./gate.sh named below. The gate owns each command, so a job never
+# restates a command that runs elsewhere, and a local `./gate.sh <arm>` runs
+# exactly what CI runs. See docs/gate.md for the arm list and the measured arm
+# times.
 #
 # The gate exports MPLBACKEND=Agg for headless runs; it is not repeated here.
 
@@ -43,16 +44,16 @@ jobs:
       - name: Lint
         run: ./gate.sh lint
 
-  # The unit, contract, and documentation suites on the interpreter floor
-  # declared in pyproject.toml (3.11) and on the newest interpreter the
-  # committed lock installs on (3.14).
+  # The unit, contract, documentation, and chapter/demo smoke suites on every
+  # Python version pyproject.toml declares support for (3.11 through 3.14).
+  # The matrix and the classifier list name the same four versions.
   #
-  # Python 3.15 is deliberately not a leg: the locked dependency set publishes no
-  # cp315 wheels yet — PyYAML 6.0.3 (now a dev requirement of the manuscript
-  # renderer) stops at cp314, and rpds-py 0.30.0 (through nbformat -> jsonschema)
-  # would need a Rust build — so `uv sync --locked` cannot install here. The leg
-  # returns when the wheels exist; pyproject.toml still declares support for 3.11
-  # and newer.
+  # Python 3.15 is deliberately neither a classifier nor a leg yet: the locked
+  # dependency set publishes no cp315 wheels — PyYAML 6.0.3 (now a dev
+  # requirement of the manuscript renderer) stops at cp314, and rpds-py 0.30.0
+  # (through nbformat -> jsonschema) would need a Rust build — so
+  # `uv sync --locked` cannot install here. 3.15 joins both when the wheels
+  # exist; requires-python stays >=3.11 as the interpreter floor.
   #
   # `tests/test_gnn_spec.py` runs the drift guard, the posterior oracle, and the
   # reader's rejection cases here; its pinned-parser case needs a runtime and is
@@ -64,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,20 +78,43 @@ jobs:
       - name: Install the locked environment
         run: uv sync --locked --python ${{ matrix.python-version }}
 
-      - name: Unit and repository contract tests
+      - name: Unit, contract, documentation, and smoke tests
         run: ./gate.sh fast
 
-  # The repository validators plus the manuscript contract check on one
-  # interpreter. The validators are static or read the tracked artifact sample,
-  # so they need no render: the orchestrator contract and provenance gates cover
-  # all chapter/extras/demo scripts, the book-topic gate covers the extras
-  # registry and matrix, the source-spine gate covers the inspected ledger (the
-  # machine-local PDF form stays local), and the rendered-media gate checks the
-  # tracked sample under output/figures/. `manuscript-check` validates the
-  # declared variables, the figure registry, citations, and section labels
-  # without needing Pandoc or TeX; `validate_raw_data_exports.py` needs generated
-  # sidecars, which are gitignored, and the full smoke suite renders every
-  # orchestrator in a temporary root; both stay local (see scripts/README.md).
+  # The whole pytest suite, including the extras smoke tests, with the exact
+  # 90.69901236935469% line-coverage floor enforced on one interpreter. The
+  # matrix above already covers every declared Python version; this job bounds
+  # runtime by rendering the slow smoke suites once.
+  full:
+    timeout-minutes: 120
+    name: full coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python and uv
+        uses: ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448
+        with:
+          python-version: "3.14"
+
+      - name: Install the locked environment
+        run: uv sync --locked --python 3.14
+
+      - name: Full suite and coverage floor
+        run: ./gate.sh full
+
+  # The documentation and Education contracts plus the repository validators
+  # and the manuscript contract check on one interpreter. The validators are
+  # static or read the tracked artifact sample, so they need no render: the
+  # orchestrator contract and provenance gates cover all chapter/extras/demo
+  # scripts, the book-topic gate covers the extras registry and matrix, the
+  # source-spine gate covers the inspected ledger (the machine-local PDF form
+  # stays local), and the rendered-media gate checks the tracked sample under
+  # output/figures/. `manuscript-check` validates the declared variables, the
+  # figure registry, citations, and section labels without needing Pandoc or
+  # TeX; `validate_raw_data_exports.py` needs generated sidecars, which are
+  # gitignored, and stays local (see scripts/README.md).
   validators:
     timeout-minutes: 120
     name: repository validators
@@ -107,11 +131,68 @@ jobs:
       - name: Install the locked environment
         run: uv sync --locked --python 3.14
 
+      - name: Documentation contracts
+        run: ./gate.sh docs
+
+      - name: Education contract
+        run: ./gate.sh contract
+
       - name: Repository validators
         run: ./gate.sh validators
 
       - name: Manuscript contract
         run: ./gate.sh manuscript-check
+
+  # The manuscript arm validates every manuscript surface, renders both
+  # configured formats (HTML and PDF), and then checks the staged links against
+  # the render receipt. It is the only job that needs external render tools, so
+  # it runs once on one interpreter. Pandoc 3.1.3 and the matching
+  # pandoc-crossref 0.3.16.0a binary are pinned with SHA-256 checks; TeX comes
+  # from the runner's Ubuntu packages.
+  manuscript:
+    timeout-minutes: 60
+    name: manuscript render
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python and uv
+        uses: ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448
+        with:
+          python-version: "3.14"
+
+      - name: Install the locked environment
+        run: uv sync --locked --python 3.14
+
+      - name: Install Pandoc, pandoc-crossref, and TeX
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-xetex texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended lmodern
+          tools="$(mktemp -d)"
+          curl -fsSL --proto '=https' \
+            https://github.com/jgm/pandoc/releases/download/3.1.3/pandoc-3.1.3-linux-amd64.tar.gz \
+            -o "$tools/pandoc.tar.gz"
+          printf '%s  %s\n' \
+            '74bc434908e4d858b3edbfd6271d2e9e499477837e5df1d630df4e62f113803d' \
+            "$tools/pandoc.tar.gz" | sha256sum -c -
+          tar -xzf "$tools/pandoc.tar.gz" -C "$tools"
+          sudo install -m 0555 "$tools/pandoc-3.1.3/bin/pandoc" /usr/local/bin/pandoc
+          curl -fsSL --proto '=https' \
+            https://github.com/lierdakil/pandoc-crossref/releases/download/v0.3.16.0a/pandoc-crossref-Linux.tar.xz \
+            -o "$tools/pandoc-crossref.tar.xz"
+          printf '%s  %s\n' \
+            '6a66ab63c1b1a11a842464270c738d27379396c579e338863721b83019dffb50' \
+            "$tools/pandoc-crossref.tar.xz" | sha256sum -c -
+          tar -xJf "$tools/pandoc-crossref.tar.xz" -C "$tools"
+          sudo install -m 0555 "$tools/pandoc-crossref" /usr/local/bin/pandoc-crossref
+          pandoc --version | head -n 1
+
+      - name: Render and validate the manuscript
+        run: ./gate.sh manuscript
 
   # Required check: validates specs/weather_pomdp.gnn.md with the parser
   # revision pinned in specs/gnn-pin.json, digest-verifying the installed parser

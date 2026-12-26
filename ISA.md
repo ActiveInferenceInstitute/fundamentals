@@ -48,12 +48,13 @@ repository and with the inspected PDF source spine, not with stale plans.
   `tests/test_gnn_spec.py` and validated against the pinned parser by
   `scripts/validate_gnn_spec.py`; see [`docs/gnn.md`](docs/gnn.md).
 - `.github/workflows/ci.yml` gates the repository through `./gate.sh` arms:
-  `lint` once, `fast` (the unit, contract, and documentation suites) on Python
-  3.11 and 3.14, `validators` plus `manuscript-check` (the manuscript variables,
-  figure registry, citations, and section labels, without Pandoc), and the
-  required `gnn conformance (pinned)` job, whose `gnn` arm provisions the pinned
-  parser runtime. The render-heavy smoke suite, the batch renderers, and the
-  manuscript HTML/PDF render stay local.
+  `lint` once, `fast` (unit, contract, documentation, menu, and chapter/demo
+  smoke suites) on every classifier-declared Python version (3.11–3.14), `full`
+  with the exact coverage floor, `docs`, `contract`, `validators` plus
+  `manuscript-check`, the `manuscript` HTML/PDF render with pinned Pandoc,
+  pandoc-crossref, and TeX, and the required `gnn conformance (pinned)` job,
+  whose `gnn` arm provisions the pinned parser runtime. The batch renderers and
+  `--require-pdf` forms stay local.
 
 ## Current Increment
 
@@ -88,12 +89,12 @@ The acceptance gates for this state are:
 - `uv run pytest tests/test_gnn_spec.py`
 - `uv run python scripts/validate_gnn_spec.py --gnn-runtime <pinned-venv>/bin/python`
 
-`.github/workflows/ci.yml` runs the lint, unit, and contract suites on every
-push to `main` and every pull request, the static validators, and the GNN gate
-against the parser revision pinned in `specs/gnn-pin.json`. The render-heavy
-`uv run pytest` smoke suite, the batch renderers, and the `--require-pdf` forms
-stay local: the inspected source PDF is machine-local, and its absence is
-reported as *not run*.
+`.github/workflows/ci.yml` runs the lint, unit, contract, documentation, and
+smoke suites on every push to `main` and every pull request, the full coverage
+floor, the static validators, the manuscript render, and the GNN gate against
+the parser revision pinned in `specs/gnn-pin.json`. The batch renderers and the
+`--require-pdf` forms stay local: the inspected source PDF is machine-local,
+and its absence is reported as *not run*.
 
 ## Open Work
 <!-- Review record 2026-08-01: deepest hostile red-team review found no MAJOR

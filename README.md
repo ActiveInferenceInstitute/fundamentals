@@ -79,7 +79,8 @@ pip install -e ".[dev]"        # or `pip install -e .` for runtime only
 
 The package needs only `numpy`, `scipy`, `matplotlib`, and `pillow`
 (for GIF rendering). The `interactive` extra adds `ipywidgets` + `jupyter`;
-`dev` brings `pytest` + `pytest-cov` + `ruff`.
+`dev` brings `pytest` + `pytest-cov` + `ruff` + `nbformat` + `pyyaml`
+(for notebook export and the manuscript renderer).
 
 ## Running everything
 
@@ -128,7 +129,7 @@ touches) locally on the exact commit; that output is the merge evidence.
 ```bash
 ./gate.sh --list            # print every available arm
 ./gate.sh lint              # ruff over the tree
-./gate.sh fast              # the CI test job: unit, contract, and documentation suites
+./gate.sh fast              # the CI test job: unit, contract, docs, and chapter/demo smoke suites
 ./gate.sh docs              # documentation and Markdown-link contracts only
 ./gate.sh contract          # Education pointer, schema, and bundle coherence
 ./gate.sh validators        # artifact, coverage, and source-spine validators
@@ -522,7 +523,7 @@ The directory mirrors `src/active_inference/` one-for-one (see
 - [~] **Part III, Ch. 12** — factor graphs and message passing: sum-product belief propagation, backward smoothing, VMP updates, and hybrid discrete/continuous bridges.
 - [~] **Part III, Ch. 13** — applications: robotics navigation/control and social-inference demos built from tested primitives.
 - [~] **Part III, Ch. 14** — Bayesian mechanics: ergodic density, entropy/VFE bounds, Markov-blanket flow, and coupling diagnostics.
-- [x] **Repository** — the Chapter 9 weather model is declared as GNN in `specs/` and gated by a pinned-parser conformance test and validator; CI (`.github/workflows/ci.yml`) covers lint, the full test suite, the artifact validators, and the pinned GNN parser.
+- [x] **Repository** — the Chapter 9 weather model is declared as GNN in `specs/` and gated by a pinned-parser conformance test and validator; CI (`.github/workflows/ci.yml`) covers lint, the declared Python matrix, the full test suite and coverage floor, the documentation and Education contracts, the artifact validators, the manuscript render, and the pinned GNN parser.
 
 ## Contributing
 

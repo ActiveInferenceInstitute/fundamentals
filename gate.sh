@@ -6,8 +6,8 @@
 # a job installs the locked environment and then invokes `./gate.sh <arm>`.
 #
 #   ./gate.sh lint             ruff over the whole tree
-#   ./gate.sh fast             unit, contract, and documentation suites (CI default)
-#   ./gate.sh full             the entire pytest suite, including the smoke tests
+#   ./gate.sh fast             unit, contract, docs, menu, and chapter/demo smoke suites (CI default)
+#   ./gate.sh full             the entire pytest suite, including extras smoke tests and coverage floor
 #   ./gate.sh docs             documentation and Markdown-link contracts only
 #   ./gate.sh contract         Education pointer, schema, and bundle coherence
 #   ./gate.sh validators       the repository validators (artifacts, coverage, spine)
@@ -41,6 +41,7 @@ cd "$REPO_ROOT"
 export MPLBACKEND="${MPLBACKEND:-Agg}"
 GATE_CACHE="${GATE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/fundamentals-gate}"
 GNN_PIN="specs/gnn-pin.json"
+GNN_REQUIREMENTS="specs/gnn-runtime-requirements.txt"
 
 # --- The commands -----------------------------------------------------------
 # Each arm body is the command CI runs; keep them literal so a reader can copy
@@ -53,6 +54,7 @@ arm_lint() {
 arm_fast() {
     uv run python -m pytest -q \
         tests/core tests/estimators tests/utils tests/visualizations tests/web \
+        tests/menu tests/chapters tests/demo \
         tests/test_*.py
 }
 
@@ -91,35 +93,80 @@ arm_manuscript() {
     uv run python -m pytest -q tests/staged_manuscript_links.py
 }
 
-# Return an interpreter that has the distribution pinned in
-# specs/gnn-pin.json installed, provisioning it once per pinned commit.
-provision_gnn_runtime() {
+# Return an interpreter with the pinned GNN distribution installed, provisioning
+# it once per pinned commit and helper requirements digest.
+provision_gnn_runtime() (
     if [[ -n "${GNN_RUNTIME_PYTHON:-}" ]]; then
         printf '%s\n' "$GNN_RUNTIME_PYTHON"
         return 0
     fi
 
-    local repo commit
-    read -r repo commit <<<"$(
-        uv run python -c \
-            'import json, sys; pin = json.load(open(sys.argv[1])); print(pin["repository"], pin["commit"])' \
-            "$GNN_PIN"
-    )"
+    # Hash and install the same private copy even if the checkout changes.
+    snapshot_dir=$(mktemp -d "${TMPDIR:-/tmp}/fundamentals-gnn.XXXXXXXX") || return
+    requirements_snapshot="$snapshot_dir/gnn-runtime-requirements.txt"
+    trap 'rm -f -- "$requirements_snapshot"; rmdir -- "$snapshot_dir"' EXIT
+    cp -- "$GNN_REQUIREMENTS" "$requirements_snapshot" || return
 
-    local runtime="$GATE_CACHE/gnn-runtime-${commit:0:12}"
-    if [[ ! -x "$runtime/bin/python" || ! -f "$runtime/.fundamentals-gnn-ready" ]]; then
-        mkdir -p "$GATE_CACHE" || return
-        uv venv --allow-existing --python 3.12 "$runtime" >/dev/null || return
-        # The validator verifies physical package paths. Copy the files into
-        # this runtime so UV_LINK_MODE=symlink cannot send imports elsewhere.
-        uv pip install --python "$runtime/bin/python" --link-mode=copy --no-deps \
-            "generalized-notation-notation @ git+${repo}@${commit}" \
-            'numpy>=2.0' 'defusedxml>=0.7.1' 'psutil>=5.8.0' 'pyyaml>=6.0' \
-            >/dev/null || return
-        touch "$runtime/.fundamentals-gnn-ready" || return
-    fi
-    printf '%s\n' "$runtime/bin/python"
-}
+    uv run python - "$GNN_PIN" "$requirements_snapshot" "$GATE_CACHE" <<'PYTHON'
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+pin_path, requirements, cache = map(Path, sys.argv[1:])
+pin = json.loads(pin_path.read_text(encoding="utf-8"))
+commit = pin["commit"]
+digest = hashlib.sha256(requirements.read_bytes()).hexdigest()
+fingerprint = f"{commit}:{digest}".encode("ascii")
+runtime = cache / f"gnn-runtime-{commit}-{digest}"
+python = runtime / "bin/python"
+ready = runtime / ".fundamentals-gnn-ready"
+cache.mkdir(parents=True, exist_ok=True)
+
+# Keep the lock file beside the runtime so uv cannot replace it. Never unlink
+# it: concurrent callers must lock the same inode, even between installs.
+lock_path = cache / f"{runtime.name}.lock"
+with lock_path.open("a") as lock:
+    deadline = time.monotonic() + 300
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise SystemExit(f"gnn: timed out waiting for runtime lock: {lock_path}")
+            time.sleep(min(0.1, remaining))
+
+    # A previous installer may have finished while this run was waiting.
+    if not (os.access(python, os.X_OK) and ready.is_file()
+            and ready.read_bytes().rstrip(b"\n") == fingerprint):
+        def uv(*args):
+            # Keep the lock held until uv exits even if this process is killed.
+            try:
+                subprocess.run(
+                    ["uv", *args], stdout=subprocess.DEVNULL,
+                    pass_fds=(lock.fileno(),), check=True,
+                )
+            except subprocess.CalledProcessError as exc:
+                raise SystemExit(exc.returncode) from exc
+
+        # Hash checking applies to installed artifacts, not retained packages.
+        uv("venv", "--python", "3.12", runtime)
+        # Copy the physical package files so the validator can verify them.
+        uv("pip", "install", "--python", python, "--link-mode=copy",
+           "--require-hashes", "-r", requirements)
+        uv("pip", "install", "--python", python, "--link-mode=copy", "--no-deps",
+           f"generalized-notation-notation @ git+{pin['repository']}@{commit}")
+        ready.write_bytes(fingerprint + b"\n")
+
+print(python)
+PYTHON
+)
 
 check_gnn_importer() {
     local runtime=$1 assets trusted bootstrap manifest

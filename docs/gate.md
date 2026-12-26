@@ -15,13 +15,13 @@ never restates a command that runs elsewhere.
 | Arm | What it runs | CI job |
 |---|---|---|
 | `lint` | `uv run ruff check .` | `lint` |
-| `fast` | `uv run python -m pytest -q tests/core tests/estimators tests/utils tests/visualizations tests/web tests/test_*.py` | `tests (py3.11)`, `tests (py3.14)` |
-| `full` | `uv run python -m pytest -q --cov=active_inference --cov-report=term-missing --cov-report=json:.coverage.json` then `uv run python scripts/check_coverage_floor.py .coverage.json` | local only |
-| `docs` | `uv run python -m pytest -q tests/test_documentation_contracts.py tests/test_method_documentation_contracts.py` | local fast path (a strict subset of `fast`) |
-| `contract` | `uv run python scripts/check_education_contract.py` | local only |
+| `fast` | `uv run python -m pytest -q tests/core tests/estimators tests/utils tests/visualizations tests/web tests/menu tests/chapters tests/demo tests/test_*.py` | `tests (py3.11)`, `tests (py3.12)`, `tests (py3.13)`, `tests (py3.14)` |
+| `full` | `uv run python -m pytest -q --cov=active_inference --cov-report=term-missing --cov-report=json:.coverage.json` then `uv run python scripts/check_coverage_floor.py .coverage.json` | `full coverage` |
+| `docs` | `uv run python -m pytest -q tests/test_documentation_contracts.py tests/test_method_documentation_contracts.py` | `repository validators` |
+| `contract` | `uv run python scripts/check_education_contract.py` | `repository validators` |
 | `validators` | the orchestrator-contract, provenance, book-topic, source-spine, and rendered-figure validators | `repository validators` |
 | `manuscript-check` | `uv run python scripts/render_manuscript.py --check` | `repository validators` |
-| `manuscript` | `uv run python scripts/render_manuscript.py` then `uv run python -m pytest -q tests/staged_manuscript_links.py` | local only (needs `pandoc`, `pandoc-crossref` and `xelatex` for PDF) |
+| `manuscript` | `uv run python scripts/render_manuscript.py` then `uv run python -m pytest -q tests/staged_manuscript_links.py` | `manuscript render` (installs pinned `pandoc`, `pandoc-crossref`, and TeX) |
 | `gnn` | provision the pinned runtime, verify the release bootstrap and installed GNN, run `validate_gnn_spec.py`, then `tests/test_gnn_spec.py` with that runtime | `gnn conformance (pinned)` |
 | `all` | every arm above, in that order | — |
 
@@ -58,18 +58,33 @@ regenerating files, run `uv run python -m pytest -q tests/staged_manuscript_link
 
 ## CI shape
 
-`.github/workflows/ci.yml` runs four jobs: `lint` (once, not once per
-interpreter), `tests` on Python 3.11 and 3.14, `repository validators` (which also
-runs `manuscript-check`), and `gnn conformance (pinned)`. Every job installs `uv`
-and its interpreter through the shared composite step
+`.github/workflows/ci.yml` runs six jobs: `lint` (once, not once per
+interpreter), `tests` on every declared Python version (3.11 through 3.14),
+`full coverage`, `repository validators` (which also runs `docs`, `contract`, and
+`manuscript-check`), `manuscript render` (which installs Pandoc 3.1.3, matching
+pandoc-crossref 0.3.16.0a, and TeX before running `manuscript`), and
+`gnn conformance (pinned)`. Both manuscript formats disable syntax highlighting
+with `--no-highlight` on Pandoc 3.1.3. Every job installs `uv` and its interpreter through
+the shared composite step
 `ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448`,
-installs the locked environment once with `uv sync --locked`, and then calls one
-arm. The gate exports `MPLBACKEND=Agg`, so the workflow does not repeat it.
+installs the locked environment once with `uv sync --locked`, and then calls the
+arms listed above. The `full` and `manuscript` arms run once on one interpreter
+so the slow suite and external render tools stay bounded, while the matrix
+covers every classifier-declared Python version. The gate exports
+`MPLBACKEND=Agg`, so the workflow does not repeat it.
 
-The `gnn` arm provisions the parser runtime for the commit named in
-`specs/gnn-pin.json` under `$GATE_CACHE/gnn-runtime-<commit>`. It verifies the
-release bootstrap and source manifest before admitting the installed Git origin
-and GNN package bytes. CI keeps the cache on the runner with
+The `gnn` arm caches the parser runtime under
+`$GATE_CACHE/gnn-runtime-<commit>-<requirements-sha256>`, using the full commit
+from `specs/gnn-pin.json` and the digest of `specs/gnn-runtime-requirements.txt`.
+Changing either provisions a fresh environment without changing older cache
+entries. The gate hashes and installs the same snapshot of the requirements
+file, so editing the file after the snapshot is taken cannot put new helper
+versions under the old cache key. Only one process provisions a cache key at a
+time. A waiting run reuses the completed runtime, or fails without touching it
+if the lock is still busy after five minutes. The gate installs the exact
+helper versions with `--require-hashes` and the pinned parser with `--no-deps`
+before writing the cache marker. It verifies the release bootstrap and source manifest before
+admitting the installed Git origin and GNN package bytes. CI keeps the cache on the runner with
 `GATE_CACHE=${{ runner.temp }}/gate-cache`. Set `GNN_RUNTIME_PYTHON` to use
 an existing pinned interpreter. For offline runs, also supply the two [release
 files](gnn.md#commands) and a local tag checkout.
@@ -141,7 +156,7 @@ selection.
 | `manuscript-check` | — | 0.08 s | new arm; did not exist before |
 | `manuscript` | — | 4.13 s | new arm; HTML and PDF in one run |
 | `gnn` | 5.9 s | 2.3 s | 5.9 s was the validator (3.4 s) plus the pinned test (2.4 s) measured separately with a cold `gnn` import; provisioning adds 1.6 s on a cache miss |
-| `full` | 650.0 s | not run | the raw command completed once (exit 0) and exceeds the ten-minute arm bound; the wrapper was exercised with `PYTEST_ADDOPTS="-q tests/core/test_pomdp.py" ./gate.sh full` → `gate: full ok (1.262s)` |
+| `full` | 650.0 s | not run | the raw command completed once (exit 0) and exceeds the ten-minute local arm bound; the wrapper was exercised with `PYTEST_ADDOPTS="-q tests/core/test_pomdp.py" ./gate.sh full` → `gate: full ok (1.262s)`; CI's `full coverage` job has a 120-minute timeout |
 
 A repeat pass on the same host, taken immediately after a full-suite run,
 measured `docs` 2.06 s, `validators` 5.75 s, `gnn` 4.44 s, `manuscript` 7.88 s,
@@ -161,7 +176,8 @@ What these numbers support, and what they do not:
   organization's Actions billing is locked, so CI has not run. This page does not
   claim a CI speedup it did not observe; the local arms are the gate.
 - `docs` is a strict subset of `fast`. It exists so a documentation edit can be
-  checked in about a second, and CI does not run it in addition to `fast`.
+  checked in about a second; the repository validators job also invokes it as a
+  named arm, while `fast` runs it on the Python matrix.
 
 ## Adding an arm
 

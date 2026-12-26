@@ -150,25 +150,24 @@ surface fits the situation:
 
 ## CI Integration
 
-`.github/workflows/ci.yml` runs four jobs, and every job calls one arm of
-`./gate.sh` after installing the locked environment with `uv sync --locked`
-(the lock must be current with `pyproject.toml`):
+`.github/workflows/ci.yml` runs six jobs; every job installs the locked
+environment with `uv sync --locked` (the lock must be current with
+`pyproject.toml`) and then calls the arms of `./gate.sh` in the table below:
 
 | Job | Arm | What it runs |
 |---|---|---|
 | `lint` | `./gate.sh lint` | `ruff check .` once, not once per interpreter |
-| `tests (py3.11)` / `tests (py3.14)` | `./gate.sh fast` | the unit, contract, and documentation suites |
-| `repository validators` | `./gate.sh validators`, `./gate.sh manuscript-check` | the validators listed above, plus the manuscript contract check |
+| `tests (py3.11)` … `tests (py3.14)` | `./gate.sh fast` | the unit, contract, documentation, menu, chapter smoke, and demo smoke suites on every classifier-declared Python version |
+| `full coverage` | `./gate.sh full` | the whole pytest suite including extras smoke tests, plus the exact coverage-floor check |
+| `repository validators` | `./gate.sh docs`, `./gate.sh contract`, `./gate.sh validators`, `./gate.sh manuscript-check` | the documentation and Education contracts, the validators listed above, and the manuscript contract check |
+| `manuscript render` | `./gate.sh manuscript` | the manuscript validation, HTML/PDF render with pinned Pandoc and pandoc-crossref plus TeX, and staged-link checks |
 | `gnn conformance (pinned)` | `./gate.sh gnn` | the pinned-runtime provisioning, `validate_gnn_spec.py`, and `tests/test_gnn_spec.py` with that runtime so the pinned-parser case executes rather than skipping |
 
 Every job installs `uv` and its interpreter through the shared composite step
 `ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448`.
 
-Not in CI, and why: the manuscript HTML/PDF render (`./gate.sh manuscript`)
-needs `pandoc` and `xelatex` on the runner; the batch renderers (`run_all_figures.py`,
+Not in CI, and why: the batch renderers (`run_all_figures.py`,
 `export_notebooks.py`, the `run_all_chapter_*.sh` wrappers) write the gitignored
-`output/` trees of a working copy; the full `uv run pytest` suite renders every
-chapter, extras, and demo orchestrator through its `--save` CLI in a temporary
-root and stays a local gate; `--require-pdf` needs
+`output/` trees of a working copy; `--require-pdf` needs
 `FUNDAMENTALS_SOURCE_PDF` to name a local copy of the inspected PDF; and
 `validate_raw_data_exports.py` needs generated sidecars, which are gitignored.

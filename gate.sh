@@ -6,8 +6,8 @@
 # a job installs the locked environment and then invokes `./gate.sh <arm>`.
 #
 #   ./gate.sh lint             ruff over the whole tree
-#   ./gate.sh fast             unit, contract, and documentation suites (CI default)
-#   ./gate.sh full             the entire pytest suite, including the smoke tests
+#   ./gate.sh fast             unit, contract, docs, menu, and chapter/demo smoke suites (CI default)
+#   ./gate.sh full             the entire pytest suite, including extras smoke tests and coverage floor
 #   ./gate.sh docs             documentation and Markdown-link contracts only
 #   ./gate.sh contract         Education pointer, schema, and bundle coherence
 #   ./gate.sh validators       the repository validators (artifacts, coverage, spine)
@@ -41,6 +41,7 @@ cd "$REPO_ROOT"
 export MPLBACKEND="${MPLBACKEND:-Agg}"
 GATE_CACHE="${GATE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/fundamentals-gate}"
 GNN_PIN="specs/gnn-pin.json"
+GNN_REQUIREMENTS="specs/gnn-runtime-requirements.txt"
 
 # --- The commands -----------------------------------------------------------
 # Each arm body is the command CI runs; keep them literal so a reader can copy
@@ -53,6 +54,7 @@ arm_lint() {
 arm_fast() {
     uv run python -m pytest -q \
         tests/core tests/estimators tests/utils tests/visualizations tests/web \
+        tests/menu tests/chapters tests/demo \
         tests/test_*.py
 }
 
@@ -91,9 +93,9 @@ arm_manuscript() {
     uv run python -m pytest -q tests/staged_manuscript_links.py
 }
 
-# Return an interpreter that has the distribution pinned in
-# specs/gnn-pin.json installed, provisioning it once per pinned commit.
-provision_gnn_runtime() {
+# Return an interpreter with the pinned GNN distribution installed, provisioning
+# it once per pinned commit and helper requirements digest.
+provision_gnn_runtime() (
     if [[ -n "${GNN_RUNTIME_PYTHON:-}" ]]; then
         printf '%s\n' "$GNN_RUNTIME_PYTHON"
         return 0
@@ -106,20 +108,33 @@ provision_gnn_runtime() {
             "$GNN_PIN"
     )"
 
-    local runtime="$GATE_CACHE/gnn-runtime-${commit:0:12}"
-    if [[ ! -x "$runtime/bin/python" || ! -f "$runtime/.fundamentals-gnn-ready" ]]; then
+    # Hash and install the same private copy even if the checkout changes.
+    snapshot_dir=$(mktemp -d "${TMPDIR:-/tmp}/fundamentals-gnn.XXXXXXXX") || return
+    requirements_snapshot="$snapshot_dir/gnn-runtime-requirements.txt"
+    trap 'rm -f -- "$requirements_snapshot"; rmdir -- "$snapshot_dir"' EXIT
+    cp -- "$GNN_REQUIREMENTS" "$requirements_snapshot" || return
+
+    local fingerprint runtime
+    fingerprint=$(uv run python -c \
+        'import hashlib, sys; print(sys.argv[1] + ":" + hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest())' \
+        "$commit" "$requirements_snapshot") || return
+    runtime="$GATE_CACHE/gnn-runtime-${fingerprint/:/-}"
+    if [[ ! -x "$runtime/bin/python" || ! -f "$runtime/.fundamentals-gnn-ready" ]] \
+        || [[ "$(<"$runtime/.fundamentals-gnn-ready")" != "$fingerprint" ]]; then
         mkdir -p "$GATE_CACHE" || return
-        uv venv --allow-existing --python 3.12 "$runtime" >/dev/null || return
+        # Do not retain installed packages when provisioning: --require-hashes
+        # verifies artifacts at install time, not packages already present.
+        uv venv --python 3.12 "$runtime" >/dev/null || return
         # The validator verifies physical package paths. Copy the files into
         # this runtime so UV_LINK_MODE=symlink cannot send imports elsewhere.
+        uv pip install --python "$runtime/bin/python" --link-mode=copy \
+            --require-hashes -r "$requirements_snapshot" >/dev/null || return
         uv pip install --python "$runtime/bin/python" --link-mode=copy --no-deps \
-            "generalized-notation-notation @ git+${repo}@${commit}" \
-            'numpy>=2.0' 'defusedxml>=0.7.1' 'psutil>=5.8.0' 'pyyaml>=6.0' \
-            >/dev/null || return
-        touch "$runtime/.fundamentals-gnn-ready" || return
+            "generalized-notation-notation @ git+${repo}@${commit}" >/dev/null || return
+        printf '%s\n' "$fingerprint" > "$runtime/.fundamentals-gnn-ready" || return
     fi
     printf '%s\n' "$runtime/bin/python"
-}
+)
 
 check_gnn_importer() {
     local runtime=$1 assets trusted bootstrap manifest

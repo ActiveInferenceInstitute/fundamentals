@@ -18,6 +18,7 @@ commands, and exactly what each check proves.
 |---|---|
 | [`specs/weather_pomdp.gnn.md`](../specs/weather_pomdp.gnn.md) | The GNN declaration: `A` (3×4 likelihood), `D` (uniform prior), the four declared variables, the equations, and the ontology annotations. Hand-authored; it is the canonical statement of the model's structure and parameters. |
 | [`specs/gnn-pin.json`](../specs/gnn-pin.json) | The pin record: upstream repository, tag `v6.0.0`, commit `fe5f9cc0d717e71e3855e0029843da4cc98ef3d4`, declared language version, recording date, and SHA-256 digests of the parser files the document was reviewed against. |
+| [`specs/gnn-runtime-requirements.txt`](../specs/gnn-runtime-requirements.txt) | Exact versions and SHA-256 hashes of the helper dependencies installed beside the pinned parser into the gate runtime. |
 | [`src/active_inference/gnn_spec.py`](../src/active_inference/gnn_spec.py) | NumPy-backed reader independent of the upstream parser: sections, declared variables, `A`/`D` reshaped to the declared dimensions, `ModelParameters` scalars, and the pin. Not part of the package `__all__`. |
 | [`scripts/gnn_parser_probe.py`](../scripts/gnn_parser_probe.py) | The only module that imports the upstream `gnn` package; runs as a subprocess under the pinned revision. |
 | [`scripts/validate_gnn_spec.py`](../scripts/validate_gnn_spec.py) | The pinned-parser validator: materializes the pinned commit, verifies parser digests, and requires the pinned parser and the local reader to agree. |
@@ -91,7 +92,12 @@ development is never imported. `GNN_PYTHON` (or `--python`) selects the
 interpreter for the archive-based check. The GNN checkout's own `.venv` works
 if it has the parser dependencies.
 
-For the offline gate, prepare the installed runtime, the two files from the
+The gate installs the pinned parser with `--no-deps` and provisions its helper
+dependencies from [`specs/gnn-runtime-requirements.txt`](../specs/gnn-runtime-requirements.txt)
+under `--require-hashes`. The cache entry is keyed by the full pinned commit
+and the requirements file's SHA-256 digest. Changing only the hashes still
+provisions a fresh environment; older cache entries are left in place. For
+the offline gate, prepare the installed runtime, the two files from the
 [GNN v6.0.0 release](https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/releases/tag/v6.0.0),
 and the local GNN checkout in advance. The gate checks both release files
 against recorded SHA-256 digests. The runtime needs the pinned install's Git

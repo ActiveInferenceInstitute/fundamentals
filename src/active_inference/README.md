@@ -280,6 +280,6 @@ Required: `numpy >= 1.23`, `scipy >= 1.10`, `matplotlib >= 3.6`,
 Optional extras (see [`../../pyproject.toml`](../../pyproject.toml)):
 
 - `interactive`: `ipywidgets >= 8.0`, `jupyter >= 1.0`
-- `dev`: `pytest >= 7.0`, `pytest-cov >= 4.0`, `ruff >= 0.1.0`
+- `dev`: `pytest >= 7.0`, `pytest-cov >= 4.0`, `ruff >= 0.1.0`, `nbformat >= 5.10`, `pyyaml >= 6.0.3`
 
 Install with `uv sync` (recommended) or `pip install -e ".[dev]"`.

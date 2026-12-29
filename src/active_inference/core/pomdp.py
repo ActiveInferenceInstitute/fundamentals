@@ -1001,6 +1001,47 @@ def factorial_likelihood_message(
     return np.where(unsupported, -np.inf, message)
 
 
+def _compatible_start(
+    likelihoods: list[np.ndarray],
+    observations: list[np.ndarray],
+    states: list[np.ndarray],
+    log_prior: list[np.ndarray],
+) -> list[np.ndarray]:
+    """Start coordinate updates on a product of states with joint support."""
+    # A deterministic observation of a later factor can otherwise send -inf
+    # to every state of an earlier one before the later factor gets a turn.
+    if len(states) == 1 or not any(np.any(a == 0) for a in likelihoods):
+        return states
+    joint = np.zeros(tuple(len(p) for p in states))
+    for axis, prior in enumerate(log_prior):
+        shape = [1] * len(states)
+        shape[axis] = len(prior)
+        joint += prior.reshape(shape)
+    for a, obs in zip(likelihoods, observations, strict=True):
+        for outcome in np.flatnonzero(obs > 0):
+            joint += obs[outcome] * _log_probabilities(np.asarray(a[outcome], dtype=float))
+
+    valid = np.isfinite(joint)
+    count = int(np.count_nonzero(valid))
+    if count == 0:
+        raise ValueError("observation has zero evidence under the supplied prior")
+    projected = []
+    size = 1
+    for axis, prior in enumerate(states):
+        others = tuple(k for k in range(len(states)) if k != axis)
+        support = np.any(valid, axis=others)
+        size *= int(np.count_nonzero(support))
+        mass = np.where(support, prior, 0.0)
+        projected.append(mass / mass.sum())
+    if size == count:
+        return projected
+    # Coupled structural zeros can split the support into disjoint modes.
+    # A single mean-field product cannot span them. Start at a joint mode,
+    # then let each coordinate expand wherever the others permit it.
+    mode = np.unravel_index(np.argmax(joint), joint.shape)
+    return [one_hot(int(i), len(p)) for i, p in zip(mode, states, strict=True)]
+
+
 def factorial_infer_states(
     model: "FactorialPOMDP",
     obs: "list[int | np.ndarray]",
@@ -1019,7 +1060,9 @@ def factorial_infer_states(
 
     For a single factor and modality, an observed index or one-hot vector uses
     ``infer_states`` directly, including its zero-evidence error. Soft beliefs
-    retain the expected-log-likelihood message of Eq. 36.
+    retain the expected-log-likelihood message of Eq. 36. Structural zeros
+    restrict the initial product support. For non-product support, initialize
+    at the first joint mode in array order and fit a local mean-field solution.
     """
     A = model.A
     n_factors = model.n_factors
@@ -1033,6 +1076,8 @@ def factorial_infer_states(
         return [infer_states(flat, obs_vecs[0], prior=base[0])]
     s = [np.asarray(p, dtype=float).copy() for p in base]
     log_prior = [_log_probabilities(p) for p in s]
+    if n_iter > 0:
+        s = _compatible_start(A, obs_vecs, s, log_prior)
     for _ in range(int(n_iter)):
         max_delta = 0.0
         for n in range(n_factors):

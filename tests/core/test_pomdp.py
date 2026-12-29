@@ -484,6 +484,31 @@ class TestFactorialDepth:
             np.testing.assert_allclose(first, [1 / 3, 2 / 3], rtol=1e-12)
             np.testing.assert_allclose(second, other, atol=0.0)
 
+    @pytest.mark.parametrize("observed", [0, 1])
+    def test_deterministic_support_is_resolved_before_updating(self, observed: int) -> None:
+        from active_inference.core.pomdp import FactorialPOMDP, factorial_infer_states
+
+        A = np.repeat(np.eye(2)[:, None, :], 2, axis=1)
+        if observed == 0:
+            A = A.swapaxes(1, 2)
+        priors = [np.full(2, 0.5), np.full(2, 0.5)]
+        model = FactorialPOMDP(A=[A], D=priors)
+        posterior = factorial_infer_states(model, [0])
+        np.testing.assert_array_equal(posterior[observed], [1, 0])
+        np.testing.assert_array_equal(posterior[1 - observed], [0.5, 0.5])
+        incompatible = priors.copy()
+        incompatible[observed] = np.array([0.0, 1.0])
+        with pytest.raises(ValueError, match="zero evidence"):
+            factorial_infer_states(model, [0], priors=incompatible)
+
+    def test_coupled_zeros_start_at_a_supported_joint_mode(self) -> None:
+        from active_inference.core.pomdp import FactorialPOMDP, factorial_infer_states
+
+        A = np.stack([np.eye(2), 1 - np.eye(2)])
+        model = FactorialPOMDP(A=[A], D=[np.array([0.2, 0.8]), np.full(2, 0.5)])
+        posterior = factorial_infer_states(model, [0])
+        np.testing.assert_array_equal(posterior, [[0, 1], [0, 1]])
+
     def test_zero_support_only_contributes_for_positive_weights(self) -> None:
         from active_inference.core.pomdp import factorial_likelihood_message
 

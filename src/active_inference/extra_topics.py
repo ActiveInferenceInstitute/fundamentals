@@ -222,7 +222,7 @@ EXTRA_TOPICS: tuple[ExtraTopicSpec, ...] = (
     ExtraTopicSpec("policy_precision_habits", "Policy Precision And Habits", "Learning And Depth", (10,), ("10.2",), "Policy precision and baseline habits in action selection.", "pomdp", True, True),
     ExtraTopicSpec("factorial_depth", "Factorial Depth", "Learning And Depth", (10,), ("10.3", "12.6"), "Multiple state factors and observation modalities.", "factor_graph", True),
     ExtraTopicSpec("hierarchical_depth", "Hierarchical Depth", "Learning And Depth", (10, 12), ("10.4", "12.6"), "Nested policies and slower contextual layers.", "factor_graph", True),
-    ExtraTopicSpec("free_energy_variants", "Free-Energy Variants", "Part III Extensions", (11,), ("11.1", "11.1.1", "11.1.2", "11.1.3", "11.1.4", "11.1.5", "11.1.6", "11.1.7", "11.1.8", "D.4"), "FEF, OFE, PFE, FEEF, generalized, Bethe, and Renyi forms.", "extension", True),
+    ExtraTopicSpec("free_energy_variants", "Free-Energy Variants", "Part III Extensions", (11,), ("11.1", "11.1.1", "11.1.2", "11.1.3", "11.1.4", "11.1.5", "11.1.6", "11.1.7", "11.1.8", "D.4"), "Synthetic policy scores with varied risk and information weights, and a Renyi-style certainty equivalent.", "extension", True),
     ExtraTopicSpec("sophisticated_inference", "Sophisticated Inference", "Part III Extensions", (11,), ("11.2.1",), "Planning with beliefs over future belief updates.", "pomdp", True),
     ExtraTopicSpec("inductive_planning", "Inductive Planning", "Part III Extensions", (11,), ("11.2.2",), "Policy search that reuses substructure across paths.", "application", True),
     ExtraTopicSpec("state_preferences", "State Preferences", "Part III Extensions", (11,), ("11.2.3", "11.2.5"), "Preferences over states and time-dependent preference schedules.", "pomdp", True),
@@ -568,8 +568,19 @@ def _extension_demo(spec: ExtraTopicSpec, mode: str) -> TopicDemo:
         )
     return TopicDemo(
         spec,
-        {"x": policies, "primary": table["expected_free_energy"], "secondary": table["free_energy_of_future"], "tertiary": table["generalized_free_energy"], "bar_y": renyi},
-        {"x_label": "policy", "primary_label": "EFE", "secondary_label": "FEF", "tertiary_label": "GFE"},
+        {
+            "x": policies,
+            "primary": table["expected_free_energy"],
+            "secondary": table["risk_weighted_score"],
+            "tertiary": table["epistemic_weighted_score"],
+            "bar_y": renyi,
+        },
+        {
+            "x_label": "policy",
+            "primary_label": "synthetic baseline B",
+            "secondary_label": "B + 0.5 × risk",
+            "tertiary_label": "B − 0.25 × epistemic value",
+        },
         ("primary", "secondary", "tertiary"),
         bar_key="bar_y",
     )

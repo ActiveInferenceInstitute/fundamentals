@@ -12,6 +12,7 @@ import pytest
 
 from active_inference.core.pomdp import (
     POMDPModel,
+    forward_filter,
     infer_states,
     is_stochastic_matrix,
     one_hot,
@@ -117,6 +118,24 @@ class TestStateInference:
         m = POMDPModel(A=A_WEATHER, D=D_UNIFORM)
         np.testing.assert_allclose(infer_states(m, 1), infer_states(m, one_hot(1, 3)))
 
+    def test_categorical_evidence_survives_underflow_in_weighted_likelihood(self) -> None:
+        A = np.array([[1e-200, 2e-200], [1.0, 1.0], [0.0, 0.0]])
+        model = POMDPModel(A=A, D=np.full(2, 0.5))
+        obs = np.array([1e-200, 0.0, 1.0])
+        # Both weighted likelihoods round to zero as floats, but their ratio is 1:2.
+        np.testing.assert_allclose(infer_states(model, obs), [1 / 3, 2 / 3], rtol=1e-12)
+
+    def test_categorical_evidence_combines_rows_and_respects_joint_support(self) -> None:
+        A = np.array([[0.8, 0.2, 0.0], [0.2, 0.8, 0.0], [0.0, 0.0, 1.0]])
+        model = POMDPModel(A=A, D=np.array([0.2, 0.4, 0.4]))
+        obs = np.array([0.75, 0.25, 0.0])
+        # Weighted likelihoods are 0.65, 0.35, 0. Multiplying by D gives 0.13, 0.14, 0.
+        post = infer_states(model, obs)
+        np.testing.assert_allclose(post, [13 / 27, 14 / 27, 0.0], rtol=1e-12)
+        assert post[2] == 0.0
+        with pytest.raises(ValueError, match="zero evidence"):
+            infer_states(model, obs, prior=one_hot(2, 3))
+
     def test_rejects_bad_observation_vector(self) -> None:
         m = POMDPModel(A=A_WEATHER, D=D_UNIFORM)
         with pytest.raises(ValueError):
@@ -134,6 +153,30 @@ class TestStateInference:
         m = POMDPModel(A=A_WEATHER, D=D_UNIFORM)
         with pytest.raises(ValueError):
             infer_states(m, 1, prior=np.ones(4))
+
+    def test_disjoint_support_has_no_posterior(self) -> None:
+        model = POMDPModel(A=np.eye(2), D=one_hot(0, 2))
+        with pytest.raises(ValueError, match="zero evidence"):
+            infer_states(model, 1)
+        with pytest.raises(ValueError, match="zero evidence"):
+            infer_states(model, one_hot(0, 2), prior=one_hot(1, 2))
+
+    def test_filter_propagates_support_across_deterministic_transitions(self) -> None:
+        model = POMDPModel(A=np.eye(2), D=one_hot(0, 2), B=np.eye(2)[::-1])
+        np.testing.assert_array_equal(forward_filter(model, [0, 1]), np.eye(2))
+        with pytest.raises(ValueError, match="zero evidence"):
+            forward_filter(model, [0, 0])
+
+    def test_tiny_joint_masses_preserve_odds_and_structural_zeros(self) -> None:
+        # Positive joint masses 1e-400 and 6e-400 both underflow as products.
+        likelihood = np.array([1e-200, 2e-200, 0.0, 0.7])
+        model = POMDPModel(
+            A=np.vstack([likelihood, 1.0 - likelihood]),
+            D=np.array([1e-200, 3e-200, 1.0, 0.0]),
+        )
+        post = infer_states(model, 0)
+        np.testing.assert_allclose(post[:2], [1 / 7, 6 / 7], rtol=1e-12)
+        np.testing.assert_array_equal(post[2:], [0.0, 0.0])
 
     def test_informative_observation_beats_uniform(self) -> None:
         # A perfectly informative likelihood collapses the posterior onto one state.
@@ -388,6 +431,70 @@ class TestFactorialDepth:
         D = np.full(4, 0.25)
         post = factorial_infer_states(FactorialPOMDP(A=[A], D=[D]), [1])[0]
         np.testing.assert_allclose(post, [0.1807, 0.3976, 0.3614, 0.0602], atol=1e-3)
+
+    @pytest.mark.parametrize("obs", [1, one_hot(1, 2)])
+    def test_single_factor_exact_support_and_prior_override(self, obs: int | np.ndarray) -> None:
+        from active_inference.core.pomdp import FactorialPOMDP, factorial_infer_states
+
+        model = FactorialPOMDP(A=[np.eye(2)], D=[one_hot(0, 2)])
+        with pytest.raises(ValueError, match="zero evidence"):
+            factorial_infer_states(model, [obs])
+        post = factorial_infer_states(model, [obs], priors=[np.full(2, 0.5)])
+        np.testing.assert_array_equal(post[0], [0.0, 1.0])
+        np.testing.assert_array_equal(model.D[0], [1.0, 0.0])
+
+    def test_single_factor_tiny_likelihoods_retain_their_odds(self) -> None:
+        from active_inference.core.pomdp import FactorialPOMDP, factorial_infer_states
+
+        A = np.array([[1e-200, 2e-200], [1.0, 1.0]])
+        model = FactorialPOMDP(A=[A], D=[np.array([0.4, 0.6])])
+        post = factorial_infer_states(model, [0], n_iter=1)
+        np.testing.assert_allclose(post[0], [0.25, 0.75], rtol=1e-12)
+
+    def test_single_factor_belief_message_uses_expected_log_likelihood(self) -> None:
+        from active_inference.core.pomdp import FactorialPOMDP, factorial_infer_states
+
+        A = np.array([[0.9, 0.5], [0.1, 0.5]])
+        model = FactorialPOMDP(A=[A], D=[np.full(2, 0.5)])
+        post = factorial_infer_states(model, [np.full(2, 0.5)])
+        # Equal belief weights give geometric means sqrt(0.09) and sqrt(0.25).
+        np.testing.assert_allclose(post[0], [3 / 8, 5 / 8], rtol=1e-12)
+
+    def test_soft_likelihood_support_preserves_rare_outcome_odds(self) -> None:
+        from active_inference.core.pomdp import FactorialPOMDP, factorial_infer_states
+
+        A = np.array([[1e-200, 4e-200], [1.0, 1.0], [0.0, 0.0]])
+        model = FactorialPOMDP(A=[A], D=[np.full(2, 0.5)])
+        observation = np.array([0.5, 0.5, 0.0])
+        post = factorial_infer_states(model, [observation])
+        np.testing.assert_allclose(post[0], [1 / 3, 2 / 3], rtol=1e-12)
+        fixed = factorial_infer_states(model, [observation], priors=[one_hot(0, 2)])
+        np.testing.assert_array_equal(fixed[0], [1.0, 0.0])
+        with pytest.raises(ValueError, match="zero evidence"):
+            factorial_infer_states(model, [np.array([0.0, 0.5, 0.5])])
+
+    def test_soft_likelihood_is_invariant_to_an_irrelevant_factor(self) -> None:
+        from active_inference.core.pomdp import FactorialPOMDP, factorial_infer_states
+
+        A = np.repeat(np.array([[1e-200, 4e-200], [1.0, 1.0]])[:, :, None], 2, axis=2)
+        for other in (np.full(2, 0.5), np.array([0.0, 1.0])):
+            model = FactorialPOMDP(A=[A], D=[np.full(2, 0.5), other])
+            with np.errstate(divide="raise", invalid="raise"):
+                first, second = factorial_infer_states(model, [np.full(2, 0.5)])
+            np.testing.assert_allclose(first, [1 / 3, 2 / 3], rtol=1e-12)
+            np.testing.assert_allclose(second, other, atol=0.0)
+
+    def test_zero_support_only_contributes_for_positive_weights(self) -> None:
+        from active_inference.core.pomdp import factorial_likelihood_message
+
+        A = np.array([[[0.75, 0.0], [0.25, 1.0]], [[0.25, 1.0], [0.75, 0.0]]])
+        states = [np.full(2, 0.5), np.array([1.0, 0.0])]
+        with np.errstate(divide="raise", invalid="raise"):
+            msg = factorial_likelihood_message(A, one_hot(0, 2), states, 0)
+            np.testing.assert_allclose(msg, np.log([0.75, 0.25]))
+            states[1] = np.array([1.0, 1e-200])
+            msg = factorial_likelihood_message(A, np.array([1e-200, 1.0]), states, 0)
+            np.testing.assert_array_equal(msg, [-np.inf, -np.inf])
 
     def test_mean_field_independence(self) -> None:
         # A modality observing only factor 0 collapses factor 0; factor 1 stays at its prior.

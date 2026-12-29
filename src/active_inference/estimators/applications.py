@@ -55,17 +55,33 @@ def simulate_fault_tolerant_control(
     fault_time: float = 0.45,
     post_fault_efficacy: float = 0.55,
 ) -> FaultTolerantControlResult:
-    """Return a deterministic fault-tolerant control trace for Chapter 13."""
+    """Track a sine reference with a scalar adaptive gain (Chapter 13).
+
+    A step in actuator efficacy occurs at the first sample whose normalized
+    time reaches ``fault_time``. The controller starts with unit gain, issues
+    ``gain * desired``, then uses the measured tracking error to update the
+    next sample's gain by ``desired * error``. Only the simulated actuator
+    sees the true efficacy. For fixed efficacy a, the fractional mismatch
+    1 - a * gain shrinks by a factor 1 - a * desired**2 at each update.
+    This deterministic teaching model has no noise or actuator saturation.
+    """
     if n_steps < 3:
         raise ValueError("n_steps must be at least 3")
-    if post_fault_efficacy <= 0.0 or post_fault_efficacy > 1.0:
+    if not 0.0 <= fault_time <= 1.0:
+        raise ValueError("fault_time must lie in [0, 1]")
+    if not 0.0 < post_fault_efficacy <= 1.0:
         raise ValueError("post_fault_efficacy must lie in (0, 1]")
     time = np.linspace(0.0, 1.0, n_steps)
     desired = np.sin(np.pi * time)
     efficacy = np.where(time < fault_time, 1.0, post_fault_efficacy)
-    compensation = 1.0 / efficacy
-    actual = efficacy * compensation * desired
-    error = desired - actual
+    actual = np.empty_like(desired)
+    error = np.empty_like(desired)
+    gain = 1.0
+    for t, target in enumerate(desired):
+        command = gain * target
+        actual[t] = efficacy[t] * command
+        error[t] = target - actual[t]
+        gain += target * error[t]
     return FaultTolerantControlResult(time=time, desired=desired, actual=actual, efficacy=efficacy, error=error)
 
 

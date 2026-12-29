@@ -1,4 +1,4 @@
-"""Example 11.1 - Part III free-energy variants over policy scores."""
+"""Example 11.1 - Synthetic policy weight sensitivity and a Renyi-style bound."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from active_inference import (
 
 
 def build_arrays() -> dict[str, np.ndarray]:
-    """Build deterministic policy-indexed free-energy variant arrays."""
+    """Export the synthetic scores under their descriptive names."""
     policies = np.arange(6, dtype=float)
     risk = np.array([1.8, 1.25, 0.82, 0.72, 1.1, 1.55])
     ambiguity = np.array([0.25, 0.42, 0.66, 0.81, 0.48, 0.3])
@@ -34,12 +34,12 @@ def build_arrays() -> dict[str, np.ndarray]:
     ])
     return {
         "policies": policies,
-        "risk": risk,
-        "ambiguity": ambiguity,
-        "epistemic_value": epistemic,
+        "risk": table["risk"],
+        "ambiguity": table["ambiguity"],
+        "epistemic_value": table["epistemic_value"],
         "expected_free_energy": table["expected_free_energy"],
-        "free_energy_of_future": table["free_energy_of_future"],
-        "generalized_free_energy": table["generalized_free_energy"],
+        "risk_weighted_score": table["risk_weighted_score"],
+        "epistemic_weighted_score": table["epistemic_weighted_score"],
         "renyi_alpha": alphas,
         "renyi_bound": renyi,
     }
@@ -48,12 +48,15 @@ def build_arrays() -> dict[str, np.ndarray]:
 def render(arrays: dict[str, np.ndarray], *, save: bool) -> None:
     """Render the Chapter 11 free-energy variants figure."""
     fig, axes = plt.subplots(1, 2, figsize=(11, 4), constrained_layout=True)
-    axes[0].plot(arrays["policies"], arrays["expected_free_energy"], marker="o", label="EFE")
-    axes[0].plot(arrays["policies"], arrays["free_energy_of_future"], marker="s", label="FEF")
-    axes[0].plot(arrays["policies"], arrays["generalized_free_energy"], marker="^", label="GFE")
+    for key, marker, label in (
+        ("expected_free_energy", "o", "baseline B = risk + ambiguity − bonus"),
+        ("risk_weighted_score", "s", "B + 0.5 × risk"),
+        ("epistemic_weighted_score", "^", "B − 0.25 × bonus"),
+    ):
+        axes[0].plot(arrays["policies"], arrays[key], marker=marker, label=label)
     axes[0].set_xlabel("policy")
     axes[0].set_ylabel("score")
-    axes[0].set_title("Policy free-energy variants")
+    axes[0].set_title("Synthetic policy scores")
     axes[0].legend()
     axes[1].plot(arrays["renyi_alpha"], arrays["renyi_bound"], marker="o", color="black")
     axes[1].axvline(1.0, color="0.65", linestyle="--", label="expected-energy limit")

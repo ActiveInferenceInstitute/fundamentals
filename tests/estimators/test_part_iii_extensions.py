@@ -64,7 +64,11 @@ def test_robot_navigation_distance_decreases_and_preference_increases() -> None:
 def test_fault_tolerant_control_and_theory_landscape_are_finite() -> None:
     result = simulate_fault_tolerant_control(n_steps=40)
     assert np.all(np.isfinite(result.actual))
-    assert np.max(np.abs(result.error)) < 1e-12
+    fault = np.flatnonzero(result.efficacy < 1.0)[0]
+    assert result.error[fault] > 0.0
+    # Compare at a nonzero target so the reference returning to zero cannot
+    # masquerade as recovery.
+    assert abs(result.error[fault + 5]) < 0.1 * result.error[fault]
     assert np.min(result.efficacy) < 1.0
     theory = robotics_theory_landscape()
     assert theory.themes.shape == theory.active_inference_weight.shape

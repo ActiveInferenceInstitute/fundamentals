@@ -67,11 +67,21 @@ def test_renyi_bound_limit_matches_expected_energy() -> None:
 
 
 def test_variant_table_shapes_and_identity() -> None:
-    """Policy-indexed variant table returns aligned arrays and EFE identity."""
+    """Expand the weights independently for the synthetic sensitivity curves."""
     table = free_energy_variant_table([1.0, 2.0], [0.5, 0.25], [0.2, 0.1])
     assert set(table) >= {"risk", "ambiguity", "epistemic_value", "expected_free_energy"}
     assert table["expected_free_energy"].shape == (2,)
     assert table["expected_free_energy"].tolist() == pytest.approx([1.3, 2.15])
+    # 1.5 * risk + ambiguity - epistemic_value
+    np.testing.assert_allclose(table["risk_weighted_score"], [1.8, 3.15])
+    # risk + ambiguity - 1.25 * epistemic_value
+    np.testing.assert_allclose(table["epistemic_weighted_score"], [1.25, 2.125])
+    np.testing.assert_array_equal(table["free_energy_of_future"], table["risk_weighted_score"])
+    np.testing.assert_array_equal(
+        table["generalized_free_energy"], table["epistemic_weighted_score"]
+    )
+    with pytest.raises(ValueError, match="share a shape"):
+        free_energy_variant_table([1.0], [0.5, 0.25], [0.2, 0.1])
 
 
 class TestFiniteFunctionals:

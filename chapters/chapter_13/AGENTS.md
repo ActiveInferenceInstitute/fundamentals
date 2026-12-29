@@ -14,9 +14,9 @@ social inference.
 | Script | Lines | What it shows |
 |---|---|---|
 | [`example_13_1_robotics_navigation.py`](example_13_1_robotics_navigation.py) | ~70 | A goal-directed trajectory, shrinking distance-to-goal, and increasing preference satisfaction. |
-| [`example_13_2_fault_tolerant_control.py`](example_13_2_fault_tolerant_control.py) | ~50 | Fault-compensated control under actuator efficacy loss. |
+| [`example_13_2_fault_tolerant_control.py`](example_13_2_fault_tolerant_control.py) | ~50 | Tracking error after efficacy loss and recovery through adaptive gain feedback. |
 | [`example_13_3_social_robotics.py`](example_13_3_social_robotics.py) | ~70 | Belief updates over another agent's hidden intention from communicative observations. |
-| [`example_13_4_robotics_theory.py`](example_13_4_robotics_theory.py) | ~50 | Controllability, epistemic value, preference satisfaction, and combined robotics-theory score. |
+| [`example_13_4_robotics_theory.py`](example_13_4_robotics_theory.py) | ~50 | Fixed active-inference and control weights for four themes. |
 
 ## Library Usage
 

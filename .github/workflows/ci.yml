@@ -81,10 +81,9 @@ jobs:
       - name: Unit, contract, documentation, and smoke tests
         run: ./gate.sh fast
 
-  # The whole pytest suite, including the extras smoke tests, with the exact
-  # 90.69901236935469% line-coverage floor enforced on one interpreter. The
-  # matrix above already covers every declared Python version; this job bounds
-  # runtime by rendering the slow smoke suites once.
+  # The full suite enforces [tool.coverage.report] fail_under from pyproject.toml.
+  # The matrix covers all declared Python versions, so render the slow smoke
+  # suites, including extras, on one interpreter here.
   full:
     timeout-minutes: 120
     name: full coverage

@@ -2,11 +2,11 @@
 """Enforce the declared coverage floor at full precision.
 
 ``pytest-cov`` compares its total to ``[tool.coverage.report] fail_under`` at
-the configured ``precision`` (whole percent by default), so a floor such as
-``90.69901236935469`` can never fail there: any total that rounds up to the
-same whole percent passes. The ``full`` gate therefore asks for a JSON
-coverage report and runs this script, which compares ``totals.percent_covered``
-to ``fail_under`` as floats and exits non-zero below the declared value.
+the configured ``precision`` (whole percent by default). A result below the
+floor can pass if it rounds to the same whole percent. The ``full`` gate
+therefore asks for a JSON coverage report and runs this script, which
+compares ``totals.percent_covered`` to ``fail_under`` as floats and exits
+non-zero below the declared value.
 
 Usage:
     python scripts/check_coverage_floor.py .coverage.json [--pyproject PATH]

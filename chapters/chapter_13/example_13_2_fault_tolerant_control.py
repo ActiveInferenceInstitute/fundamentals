@@ -21,7 +21,7 @@ def render(arrays: dict[str, np.ndarray], *, save: bool) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(10, 4), constrained_layout=True)
     axes[0].plot(arrays["time"], arrays["desired"], label="desired")
     axes[0].plot(arrays["time"], arrays["actual"], "--", label="actual")
-    axes[0].set_title("Fault compensation")
+    axes[0].set_title("Adaptive gain feedback")
     axes[0].legend()
     axes[1].plot(arrays["time"], arrays["efficacy"], label="actuator efficacy")
     axes[1].plot(arrays["time"], arrays["error"], label="tracking error")

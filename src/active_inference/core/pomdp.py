@@ -245,19 +245,36 @@ class POMDPModel:
         return int(np.asarray(self.A).shape[0])
 
 
+def _log_probabilities(values: np.ndarray) -> np.ndarray:
+    """Represent structural zeros by negative infinity without evaluating log(0)."""
+    return np.log(values, out=np.full_like(values, -np.inf), where=values > 0)
+
+
 def infer_states(model: POMDPModel, obs: "int | np.ndarray", *,
                  prior: Optional[np.ndarray] = None) -> np.ndarray:
     r"""Exact hidden-state inference for a static POMDP (book Eq. 12/13).
 
-    Returns the posterior ``P(s|o) = σ(log Aᵀô + log D)`` for a one-hot observation. ``obs``
-    may be an integer index or a one-hot vector. ``prior`` overrides ``D`` (e.g. the
-    ``B``-propagated belief from the previous step in a dynamic model).
+    An integer index or one-hot ``obs`` selects a row of ``A``. For categorical
+    evidence, the likelihood is the weighted sum ``Aᵀô``, evaluated in log
+    space. The posterior is ``σ(log(Aᵀô) + log D)``. The optional ``prior``
+    overrides ``D`` (e.g. the ``B``-propagated belief in a dynamic model).
+    States outside the joint support receive exactly zero mass. If the
+    observation has zero evidence, the posterior is undefined and this
+    function raises ``ValueError``.
     """
     A = np.asarray(model.A, dtype=float)
     o = _observation_vector(obs, A.shape[0])
     d = _probability_vector(model.D if prior is None else prior, name="prior", length=A.shape[1])
-    likelihood = A.T @ o                      # (C,) — "credibility" of each state (Eq. 9/10)
-    log_post = np.log(likelihood + 1e-16) + np.log(d + 1e-16)
+    observed = o > 0
+    if np.count_nonzero(observed) == 1:
+        log_likelihood = _log_probabilities(A[np.argmax(o)])
+    else:
+        # Even A[o, s] * weight[o] can underflow before multiplying by the prior.
+        terms = _log_probabilities(A[observed]) + np.log(o[observed, None])
+        log_likelihood = logsumexp(terms, axis=0)
+    log_post = log_likelihood + _log_probabilities(d)
+    if not np.any(np.isfinite(log_post)):
+        raise ValueError("observation has zero evidence under the supplied prior")
     return softmax(log_post)
 
 
@@ -929,8 +946,8 @@ def learn_precision(
 # Inference is mean-field over the factors (Eq. 35): ``Q(s) = ∏_n Q(s^(n))``. Each
 # factor's posterior is updated from its prior plus a likelihood message that averages
 # ``log A^(m)`` over the *other* factors' current beliefs (Eq. 36/37) — variational
-# message passing. Everything reduces exactly to the Chapter 9 single-factor case when
-# ``N = M = 0`` (verified in the tests against the book's Eq. 15 weather posterior).
+# message passing. For an observed outcome and ``N = M = 0``, the update reduces
+# exactly to Chapter 9 (verified against the book's Eq. 15 weather posterior).
 
 
 def _factor_letters(n: int) -> str:
@@ -966,19 +983,22 @@ def factorial_likelihood_message(
     ``(O_m, C_factor)`` matrix with the observation ``obs_m`` to give a ``(C_factor,)`` message.
     This is the per-factor evidence that modality ``m`` contributes to factor ``factor``.
     """
-    logA = np.log(np.asarray(A_m, dtype=float) + _EPS)
-    n_factors = len(states)
-    letters = _factor_letters(n_factors)
-    in_sub = "z" + letters
-    out_sub = "z" + letters[factor]
-    ops = [logA]
-    subs = [in_sub]
-    for k in range(n_factors):
+    likelihood = np.asarray(A_m, dtype=float)
+    letters = _factor_letters(len(states))
+    # Collapse observations and the other factors together. A log zero
+    # contributes -inf only when its outcome and all its states have mass.
+    weights = [np.asarray(obs_m, dtype=float)]
+    subs = ["z" + letters, "z"]
+    for k, state in enumerate(states):
         if k != factor:
-            ops.append(np.asarray(states[k], dtype=float))
+            weights.append(np.asarray(state, dtype=float))
             subs.append(letters[k])
-    msg_matrix = np.einsum(",".join(subs) + "->" + out_sub, *ops)   # (O_m, C_factor)
-    return np.asarray(obs_m, dtype=float) @ msg_matrix
+    contraction = ",".join(subs) + "->" + letters[factor]
+    log_a = np.log(likelihood, out=np.zeros_like(likelihood), where=likelihood > 0)
+    message = np.einsum(contraction, log_a, *weights)
+    # Boolean contraction avoids loss of support when products underflow.
+    unsupported = np.einsum(contraction, likelihood == 0, *(w > 0 for w in weights))
+    return np.where(unsupported, -np.inf, message)
 
 
 def factorial_infer_states(
@@ -996,6 +1016,10 @@ def factorial_infer_states(
     descent), iterated across factors until convergence. ``obs`` is a list of per-modality
     observations (int index or one-hot/belief vector). ``priors`` overrides ``D`` (e.g. the
     ``B``-propagated beliefs in a dynamic model). Returns the list of factor posteriors.
+
+    For a single factor and modality, an observed index or one-hot vector uses
+    ``infer_states`` directly, including its zero-evidence error. Soft beliefs
+    retain the expected-log-likelihood message of Eq. 36.
     """
     A = model.A
     n_factors = model.n_factors
@@ -1004,15 +1028,21 @@ def factorial_infer_states(
         for m, o in enumerate(obs)
     ]
     base = priors if priors is not None else model.D
+    if n_factors == model.n_modalities == 1 and n_iter > 0 and np.count_nonzero(obs_vecs[0]) == 1:
+        flat = POMDPModel(A=A[0], D=model.D[0])
+        return [infer_states(flat, obs_vecs[0], prior=base[0])]
     s = [np.asarray(p, dtype=float).copy() for p in base]
-    log_prior = [np.log(p + _EPS) for p in s]
+    log_prior = [_log_probabilities(p) for p in s]
     for _ in range(int(n_iter)):
         max_delta = 0.0
         for n in range(n_factors):
             msg = np.zeros(model.factor_sizes[n])
             for m in range(model.n_modalities):
                 msg = msg + factorial_likelihood_message(A[m], obs_vecs[m], s, n)
-            new = softmax(log_prior[n] + msg)
+            log_post = log_prior[n] + msg
+            if not np.any(np.isfinite(log_post)):
+                raise ValueError("observation has zero evidence under the supplied prior")
+            new = softmax(log_post)
             max_delta = max(max_delta, float(np.max(np.abs(new - s[n]))))
             s[n] = new
         if max_delta < tol:

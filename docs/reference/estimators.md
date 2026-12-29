@@ -269,7 +269,7 @@ policies (Algorithm 9.5.1). See the [Chapter 9 concept map](../chapters/chapter_
 |---|---|
 | `make_gridworld(rows, cols, goal)` | Build a deterministic, fully-observable Grid World `POMDPModel`: identity `A`, four wall-clamped move `B[u]` (up/down/left/right), one-hot goal `C`, start-cell `D`. |
 | `enumerate_policies(n_controls, horizon)` | All length-`horizon` action sequences (`itertools.product`). |
-| `simulate_pomdp_agent(model, *, start=0, horizon=2, gamma=4.0, max_steps=12, rng=None)` | Receding-horizon loop: infer state, score policies by EFE, `σ(−γG)`, marginalize to an action, act → `GridWorldResult`. |
+| `simulate_pomdp_agent(model, *, start=0, horizon=2, gamma=4.0, max_steps=12, rng=None)` | The known starting cell overrides `D` for this run. Receding-horizon EFE planning and action selection return a `GridWorldResult`. |
 | `GridWorldResult` | `states`, `actions`, `beliefs`, `goal`, `reached`, `n_steps_to_goal`. |
 
 Verified behaviorally: on a 3×3 grid with the goal in the opposite corner the agent reaches
@@ -304,13 +304,13 @@ lightweight while reusing the package's active-inference conventions.
 | Symbol | Role |
 |---|---|
 | `NavigationResult` | Navigation path, goal, distance-to-goal trace, and preference trace. |
-| `simulate_robot_navigation(n_steps=80, goal=(1.0, 0.75))` | Smooth deterministic 2-D navigation trajectory with increasing goal preference. |
-| `FaultTolerantControlResult` | Desired control, actuator efficacy, compensated action, output, and error traces. |
-| `simulate_fault_tolerant_control(n_steps=90, fault_start=45)` | Deterministic fault-compensation controller for robotics control demos. |
+| `simulate_robot_navigation(*, n_steps=80, goal=(1.0, 0.75))` | Smooth deterministic 2-D navigation trajectory with increasing goal preference. |
+| `FaultTolerantControlResult` | Normalized time, desired and actual output, actuator efficacy, and tracking error. |
+| `simulate_fault_tolerant_control(*, n_steps=90, fault_time=0.45, post_fault_efficacy=0.55)` | The actuator changes efficacy at normalized time `fault_time` in [0, 1]. Tracking error adapts the gain for the next sample. |
 | `SocialInferenceResult` | Communicative observations, belief trace, and inferred final intention. |
 | `simulate_social_inference(observations=None, *, accuracy=0.82)` | Binary hidden-intention inference from social observations. |
-| `RoboticsTheoryResult` | Controllability, epistemic value, preference satisfaction, and combined score landscape. |
-| `robotics_theory_landscape(n_points=80)` | Theory-level tradeoff curve for Chapter 13 robotics discussion. |
+| `RoboticsTheoryResult` | Theme indices, active-inference weights, and control weights. |
+| `robotics_theory_landscape()` | Returns fixed active-inference and control weights for four themes indexed 0 through 3. |
 
 ### §10.1 — learning the POMDP parameters (Dirichlet)
 

@@ -1,6 +1,6 @@
 # Free-Energy Variants
 
-FEF, OFE, PFE, FEEF, generalized, Bethe, and Renyi forms.
+Synthetic policy scores with varied risk and information weights, and a Renyi-style certainty equivalent.
 
 ## Book Mapping
 

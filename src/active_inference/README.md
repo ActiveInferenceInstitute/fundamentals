@@ -74,7 +74,7 @@ README is the human-readable package catalogue.
 | `expected_free_energy_form` / `free_energy_of_future` / `generalized_free_energy_form` | same | Pedagogical EFE, FEF, and GFE decompositions. |
 | `observed_predicted_free_energy` / `bethe_free_energy_form` | same | Observed/predicted blend and Bethe-style energy/entropy form. |
 | `renyi_bound` / `renyi_limit_energy` | same | Renyi-style certainty-equivalent energy and its alpha-to-one expected-energy limit. |
-| `free_energy_variant_table` | same | Policy-indexed comparison arrays for EFE/FEF/GFE sweeps. |
+| `free_energy_variant_table` | same | Synthetic policy scores showing the effect of changing the weights on risk and epistemic value. |
 | `normalize_message` / `categorical_factor_message` | `core.factor_graph` | Normalized categorical messages and factor-to-variable sum-product messages. |
 | `sum_product_chain` / `variational_message_update` | same | Forward messages for a categorical chain and VMP-style softmax updates. |
 | `EntropyBound` | `core.ergodic` | Entropy, upper bound, and non-negative residual gap. |

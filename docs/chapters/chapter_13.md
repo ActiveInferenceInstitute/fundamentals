@@ -14,19 +14,22 @@ active-inference pattern of preferences, beliefs, and action-oriented traces.
 | File | Role |
 |---|---|
 | `example_13_1_robotics_navigation.py` | A 2-D robot trajectory approaches a goal while the preference trace increases. |
-| `example_13_2_fault_tolerant_control.py` | Deterministic control compensation under actuator efficacy loss. |
+| `example_13_2_fault_tolerant_control.py` | A drop in actuator efficacy causes a tracking error that drives gain adaptation. |
 | `example_13_3_social_robotics.py` | Binary intention inference from communicative observations in a social-robotics toy example. |
-| `example_13_4_robotics_theory.py` | Small robotics-theory landscape linking controllability, epistemic value, and preference satisfaction. |
+| `example_13_4_robotics_theory.py` | Fixed active-inference and control weights across four themes. |
 
 ## Library surface
 
 `simulate_robot_navigation` returns a `NavigationResult` with path, goal,
 distance, and preference traces. `simulate_fault_tolerant_control` returns a
-`FaultTolerantControlResult` with desired, efficacy, action, compensated
-output, and error traces. `simulate_social_inference` returns a
+`FaultTolerantControlResult` with normalized time, desired and actual
+output, efficacy, and tracking error. At each sample the controller
+multiplies the reference by its current gain. It then adds the reference
+times the measured error to the gain for the next sample. This delay
+makes the effect of the fault visible before compensation begins. `simulate_social_inference` returns a
 `SocialInferenceResult` with observations, belief history, and final inferred
-intention. `robotics_theory_landscape` returns a `RoboticsTheoryResult` for
-theory-level tradeoff plots.
+intention. `robotics_theory_landscape()` returns a `RoboticsTheoryResult`
+with fixed weights for themes 0 through 3.
 
 ## Where the book takes this next
 

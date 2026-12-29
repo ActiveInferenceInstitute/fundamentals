@@ -129,7 +129,7 @@ one universal literature convention for every form.
 | `expected_free_energy_decomposition(risk, ambiguity, epistemic_value=0.0)` | Appendix D EFE components and total. |
 | `renyi_bound(probabilities, energies, alpha)` | Renyi-style certainty-equivalent energy for `alpha != 1`. |
 | `renyi_limit_energy(probabilities, energies)` | Alpha-to-one Renyi limit, equal to probability-weighted expected energy. |
-| `free_energy_variant_table(risk, ambiguity, epistemic_value)` | Returns comparable policy-indexed arrays for EFE, FEF, and GFE sweeps. |
+| `free_energy_variant_table(risk, ambiguity, epistemic_value)` | Synthetic scores with baseline `expected_free_energy = risk + ambiguity - epistemic_value`. The `risk_weighted_score` adds half the risk and `epistemic_weighted_score` subtracts a quarter of the epistemic value from that baseline. The deprecated aliases `free_energy_of_future` and `generalized_free_energy` refer to those scores, respectively. See [Chapter 11 exports](../chapters/chapter_11.md#library-surface). |
 
 ## `core.factor_graph`
 
@@ -440,7 +440,7 @@ exact hidden-state inference, expected-free-energy policy selection (§9.5), dyn
 | `one_hot(index, n)` | ints → (n,) | One-hot observation vector `ô ∈ {0,1}^n` (Eq. 8); rejects out-of-range indices. |
 | `is_stochastic_matrix(M, atol=1e-9)` | (·,·) → bool | True if `M` is finite, 2-D, non-negative, and every column is a categorical (sums to 1). |
 | `POMDPModel(A, D, B=None, C=None, E=None)` | dataclass | Discrete generative model; validates finite categorical `A`/`D`, `B` shape/orientation, and non-negative preference/prior vectors; `n_states`, `n_obs`. |
-| `infer_states(model, obs, prior=None)` | model, int/array → (C,) | Exact posterior `σ(log Aᵀô + log D)` (Eq. 12/13); `obs` is an index or categorical vector; `prior` overrides `D`. |
+| `infer_states(model, obs, *, prior=None)` | model, int/array → (C,) | Normalizes `(Aᵀô) ⊙ D` on its support (Eq. 12/13). An index selects a likelihood row. Categorical evidence combines rows with a weighted sum in log space. The optional `prior` overrides `D`. Zero evidence raises `ValueError`. |
 | `predict_state(model, s, u)` | model, (C,), int → (C,) | One-step state prediction `B[u]·s` under control `u`. |
 | `EFEComponents` | dataclass | One predicted state's `risk`, `ambiguity`, optional `novelty`, expected observation, and total `G = risk + ambiguity - novelty`. |
 | `PolicyEFETrace` | dataclass | Per-step policy rollout: predicted states/observations, risks, ambiguities, novelties, `totals_per_step`, and policy totals. |
@@ -492,7 +492,7 @@ exact hidden-state inference, expected-free-energy policy selection (§9.5), dyn
 | `FactorialPOMDP(A, D, B=None, C=None)` | dataclass | Sets of arrays: `A=[A^(m)]` (each `(O_m, C_0,…,C_N)`), `B=[B^(n)]`, `C=[C^(m)]`, `D=[D^(n)]`; `n_factors`, `n_modalities`, `factor_sizes`, `obs_sizes`. |
 | `factorial_expected_observation(A_m, states)` | → (O_m,) | Contract `A^(m)` with all factor beliefs (`o^(m)`); reduces to `A·s`. |
 | `factorial_likelihood_message(A_m, obs_m, states, factor)` | → (C_factor,) | VMP message `E_{s∖n}[log A^(m)]·o` into one factor (Eq. 36). |
-| `factorial_infer_states(model, obs, *, priors=None, n_iter=64, tol=1e-10)` | → list | Mean-field state inference (Eq. 35–37); reduces to Ch.9 for `N=M=0`. |
+| `factorial_infer_states(model, obs, *, priors=None, n_iter=64, tol=1e-10)` | → list | With one factor and one modality, observed indices and one-hot vectors use `infer_states`, including its zero-evidence error. Soft beliefs use expected log likelihoods in the mean-field update (Eq. 35–37). |
 | `factorial_predict_states(model, states, actions)` | → list | Per-factor `B^(n)` propagation. |
 | `factorial_modality_ambiguity(A_m, states)` | → float | Expected observation entropy for one modality (Eq. 38a ambiguity). |
 | `factorial_efe(model, states, *, C=None)` | → float | Factorial EFE `Σ_m risk_m + ambiguity_m` (Eq. 38a); reduces to `expected_free_energy`. |

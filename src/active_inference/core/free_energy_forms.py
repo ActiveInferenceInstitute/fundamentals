@@ -486,22 +486,39 @@ def free_energy_variant_table(
     ambiguity: np.ndarray | list[float],
     epistemic_value: np.ndarray | list[float],
 ) -> dict[str, np.ndarray]:
-    """Return comparable FEF/EFE/GFE arrays for a policy-indexed sweep."""
+    """Compare synthetic policy scores under explicit changes in term weights.
+
+    The baseline follows the scalar exercise in ``expected_free_energy_form``,
+    B = risk + ambiguity - epistemic_value. The risk-weighted score adds
+    0.5 * risk to B. The epistemic-weighted score subtracts another 0.25 *
+    epistemic_value. These arbitrary weights illustrate sensitivity. Neither
+    curve computes textbook FEF or GFE from these three input vectors.
+
+    The keys ``free_energy_of_future`` and ``generalized_free_energy`` are
+    deprecated aliases for ``risk_weighted_score`` and
+    ``epistemic_weighted_score``, respectively. Each pair shares an array.
+
+    For outcome-KL risk plus likelihood entropy, omit the extra information
+    bonus by passing zeros for epistemic_value. See ``finite_expected_free_energy``
+    and ``finite_generalized_future`` for explicit categorical functionals.
+    """
     r = _finite_vector("risk", risk)
     a = _finite_vector("ambiguity", ambiguity)
     e = _finite_vector("epistemic_value", epistemic_value)
     if r.shape != a.shape or r.shape != e.shape:
         raise ValueError("risk, ambiguity, and epistemic_value must share a shape")
     efe = r + a - e
-    fef = efe + 0.5 * r
-    gfe = efe - 0.25 * e
+    risk_weighted = efe + 0.5 * r
+    epistemic_weighted = efe - 0.25 * e
     return {
         "risk": r,
         "ambiguity": a,
         "epistemic_value": e,
         "expected_free_energy": efe,
-        "free_energy_of_future": fef,
-        "generalized_free_energy": gfe,
+        "risk_weighted_score": risk_weighted,
+        "epistemic_weighted_score": epistemic_weighted,
+        "free_energy_of_future": risk_weighted,
+        "generalized_free_energy": epistemic_weighted,
     }
 
 

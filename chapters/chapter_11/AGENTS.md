@@ -13,7 +13,7 @@ thin, tested chapter orchestrators.
 
 | Script | Lines | What it shows |
 |---|---|---|
-| [`example_11_1_free_energy_variants.py`](example_11_1_free_energy_variants.py) | ~90 | EFE / FEF / GFE / Renyi-style certainty-equivalent teaching curves over policies. |
+| [`example_11_1_free_energy_variants.py`](example_11_1_free_energy_variants.py) | ~90 | Synthetic policy weight comparisons and a Renyi-style certainty equivalent. |
 | [`example_11_2_sophisticated_planning.py`](example_11_2_sophisticated_planning.py) | ~90 | Bounded tree policy search, future-belief entropy, time-dependent preferences, forgetting, and structure-posterior diagnostics. |
 | [`example_11_3_preference_habit_learning.py`](example_11_3_preference_habit_learning.py) | ~70 | Preference pseudocount learning and habit-prior construction. |
 | [`example_11_4_hybrid_tree_structure.py`](example_11_4_hybrid_tree_structure.py) | ~70 | Hybrid model evidence, path-policy scores, and structure posteriors. |

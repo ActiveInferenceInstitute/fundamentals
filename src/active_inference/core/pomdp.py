@@ -245,20 +245,43 @@ class POMDPModel:
         return int(np.asarray(self.A).shape[0])
 
 
+def _log_probabilities(values: np.ndarray) -> np.ndarray:
+    """Represent structural zeros by negative infinity without evaluating log(0)."""
+    return np.log(values, out=np.full_like(values, -np.inf), where=values > 0)
+
+
 def infer_states(model: POMDPModel, obs: "int | np.ndarray", *,
                  prior: Optional[np.ndarray] = None) -> np.ndarray:
     r"""Exact hidden-state inference for a static POMDP (book Eq. 12/13).
 
-    Returns the posterior ``P(s|o) = σ(log Aᵀô + log D)`` for a one-hot observation. ``obs``
-    may be an integer index or a one-hot vector. ``prior`` overrides ``D`` (e.g. the
-    ``B``-propagated belief from the previous step in a dynamic model).
+    An integer index or one-hot ``obs`` selects a row of ``A``. For categorical
+    evidence, the likelihood is the weighted sum ``Aᵀô``, evaluated in log
+    space. The posterior is ``σ(log(Aᵀô) + log D)``. The optional ``prior``
+    overrides ``D`` (e.g. the ``B``-propagated belief in a dynamic model).
+    States outside the joint support receive exactly zero mass. If the
+    observation has zero evidence, the posterior is undefined and this
+    function raises ``ValueError``.
     """
     A = np.asarray(model.A, dtype=float)
     o = _observation_vector(obs, A.shape[0])
     d = _probability_vector(model.D if prior is None else prior, name="prior", length=A.shape[1])
-    likelihood = A.T @ o                      # (C,) — "credibility" of each state (Eq. 9/10)
-    log_post = np.log(likelihood + 1e-16) + np.log(d + 1e-16)
-    return softmax(log_post)
+    return np.exp(_log_posterior(A, o, _log_probabilities(d)))
+
+
+def _log_posterior(A: np.ndarray, o: np.ndarray, log_prior: np.ndarray) -> np.ndarray:
+    """Condition a log prior on a validated observation and normalize in log space."""
+    observed = o > 0
+    if np.count_nonzero(observed) == 1:
+        log_likelihood = _log_probabilities(A[np.argmax(o)])
+    else:
+        # Even A[o, s] * weight[o] can underflow before multiplying by the prior.
+        terms = _log_probabilities(A[observed]) + np.log(o[observed, None])
+        log_likelihood = logsumexp(terms, axis=0)
+    log_joint = log_likelihood + log_prior
+    log_evidence = logsumexp(log_joint)
+    if not np.isfinite(log_evidence):
+        raise ValueError("observation has zero evidence under the supplied prior")
+    return log_joint - log_evidence
 
 
 # ---------------------------------------------------------------------------
@@ -507,12 +530,14 @@ def forward_filter(
     * ``t > 0``: ``s^{(t)} = σ(log A^\top \hat o^{(t)} + log B s^{(t-1)})``
 
     The ``B`` matrix propagates the previous belief to a prior for the current step
-    (the discrete analogue of the Kalman predict step).
+    (the discrete analogue of the Kalman predict step). The filter keeps log
+    beliefs so that a tiny probability can recover even if it rounds to zero
+    in a returned row. An observation with zero evidence raises ``ValueError``.
 
     Args:
         model: :class:`POMDPModel` with ``A`` and ``D`` matrices.
         observations: ``(T,)`` int sequence of observation indices *or* ``(T, O)``
-            one-hot array.  Passed directly to :func:`infer_states`.
+            array of one-hot or categorical observations.
         B: ``(C, C)`` column-stochastic transition matrix.  If ``None``, uses
             ``model.B[0]`` (the first control slice of the stored tensor).
 
@@ -529,15 +554,17 @@ def forward_filter(
             raise ValueError("B must be a column-stochastic (C, C) transition matrix")
     if T > 1 and _B is None:
         raise ValueError("forward_filter needs B or model.B for sequences longer than one")
-    beliefs = np.zeros((T, model.n_states))
-    for t in range(T):
-        obs_t = int(obs_arr[t]) if obs_arr.ndim == 1 else obs_arr[t]
-        if t == 0:
-            beliefs[t] = infer_states(model, obs_t)
-        else:
-            assert _B is not None
-            prior_t = _B @ beliefs[t - 1]
-            beliefs[t] = infer_states(model, obs_t, prior=prior_t)
+    log_B = _log_probabilities(_B) if _B is not None else None
+    log_belief = _log_probabilities(model.D)
+    beliefs = np.empty((T, model.n_states))
+    for t, obs_t in enumerate(obs_arr):
+        if t:
+            assert log_B is not None
+            # Sum B[next, previous] times the belief over previous states.
+            log_belief = logsumexp(log_B + log_belief, axis=1)
+        o = _observation_vector(obs_t, model.n_obs)
+        log_belief = _log_posterior(model.A, o, log_belief)
+        beliefs[t] = np.exp(log_belief)
     return beliefs
 
 
@@ -929,8 +956,8 @@ def learn_precision(
 # Inference is mean-field over the factors (Eq. 35): ``Q(s) = ∏_n Q(s^(n))``. Each
 # factor's posterior is updated from its prior plus a likelihood message that averages
 # ``log A^(m)`` over the *other* factors' current beliefs (Eq. 36/37) — variational
-# message passing. Everything reduces exactly to the Chapter 9 single-factor case when
-# ``N = M = 0`` (verified in the tests against the book's Eq. 15 weather posterior).
+# message passing. For an observed outcome and ``N = M = 0``, the update reduces
+# exactly to Chapter 9 (verified against the book's Eq. 15 weather posterior).
 
 
 def _factor_letters(n: int) -> str:
@@ -966,19 +993,63 @@ def factorial_likelihood_message(
     ``(O_m, C_factor)`` matrix with the observation ``obs_m`` to give a ``(C_factor,)`` message.
     This is the per-factor evidence that modality ``m`` contributes to factor ``factor``.
     """
-    logA = np.log(np.asarray(A_m, dtype=float) + _EPS)
-    n_factors = len(states)
-    letters = _factor_letters(n_factors)
-    in_sub = "z" + letters
-    out_sub = "z" + letters[factor]
-    ops = [logA]
-    subs = [in_sub]
-    for k in range(n_factors):
+    likelihood = np.asarray(A_m, dtype=float)
+    letters = _factor_letters(len(states))
+    # Collapse observations and the other factors together. A log zero
+    # contributes -inf only when its outcome and all its states have mass.
+    weights = [np.asarray(obs_m, dtype=float)]
+    subs = ["z" + letters, "z"]
+    for k, state in enumerate(states):
         if k != factor:
-            ops.append(np.asarray(states[k], dtype=float))
+            weights.append(np.asarray(state, dtype=float))
             subs.append(letters[k])
-    msg_matrix = np.einsum(",".join(subs) + "->" + out_sub, *ops)   # (O_m, C_factor)
-    return np.asarray(obs_m, dtype=float) @ msg_matrix
+    contraction = ",".join(subs) + "->" + letters[factor]
+    log_a = np.log(likelihood, out=np.zeros_like(likelihood), where=likelihood > 0)
+    message = np.einsum(contraction, log_a, *weights)
+    # Boolean contraction avoids loss of support when products underflow.
+    unsupported = np.einsum(contraction, likelihood == 0, *(w > 0 for w in weights))
+    return np.where(unsupported, -np.inf, message)
+
+
+def _compatible_start(
+    likelihoods: list[np.ndarray],
+    observations: list[np.ndarray],
+    states: list[np.ndarray],
+    log_prior: list[np.ndarray],
+) -> list[np.ndarray]:
+    """Start coordinate updates on a product of states with joint support."""
+    # A deterministic observation of a later factor can otherwise send -inf
+    # to every state of an earlier one before the later factor gets a turn.
+    if len(states) == 1 or not any(np.any(a == 0) for a in likelihoods):
+        return states
+    joint = np.zeros(tuple(len(p) for p in states))
+    for axis, prior in enumerate(log_prior):
+        shape = [1] * len(states)
+        shape[axis] = len(prior)
+        joint += prior.reshape(shape)
+    for a, obs in zip(likelihoods, observations, strict=True):
+        for outcome in np.flatnonzero(obs > 0):
+            joint += obs[outcome] * _log_probabilities(np.asarray(a[outcome], dtype=float))
+
+    valid = np.isfinite(joint)
+    count = int(np.count_nonzero(valid))
+    if count == 0:
+        raise ValueError("observation has zero evidence under the supplied prior")
+    projected = []
+    size = 1
+    for axis, prior in enumerate(states):
+        others = tuple(k for k in range(len(states)) if k != axis)
+        support = np.any(valid, axis=others)
+        size *= int(np.count_nonzero(support))
+        mass = np.where(support, prior, 0.0)
+        projected.append(mass / mass.sum())
+    if size == count:
+        return projected
+    # Coupled structural zeros can split the support into disjoint modes.
+    # A single mean-field product cannot span them. Start at a joint mode,
+    # then let each coordinate expand wherever the others permit it.
+    mode = np.unravel_index(np.argmax(joint), joint.shape)
+    return [one_hot(int(i), len(p)) for i, p in zip(mode, states, strict=True)]
 
 
 def factorial_infer_states(
@@ -996,6 +1067,12 @@ def factorial_infer_states(
     descent), iterated across factors until convergence. ``obs`` is a list of per-modality
     observations (int index or one-hot/belief vector). ``priors`` overrides ``D`` (e.g. the
     ``B``-propagated beliefs in a dynamic model). Returns the list of factor posteriors.
+
+    For a single factor and modality, an observed index or one-hot vector uses
+    ``infer_states`` directly, including its zero-evidence error. Soft beliefs
+    retain the expected-log-likelihood message of Eq. 36. Structural zeros
+    restrict the initial product support. For non-product support, initialize
+    at the first joint mode in array order and fit a local mean-field solution.
     """
     A = model.A
     n_factors = model.n_factors
@@ -1004,15 +1081,23 @@ def factorial_infer_states(
         for m, o in enumerate(obs)
     ]
     base = priors if priors is not None else model.D
+    if n_factors == model.n_modalities == 1 and n_iter > 0 and np.count_nonzero(obs_vecs[0]) == 1:
+        flat = POMDPModel(A=A[0], D=model.D[0])
+        return [infer_states(flat, obs_vecs[0], prior=base[0])]
     s = [np.asarray(p, dtype=float).copy() for p in base]
-    log_prior = [np.log(p + _EPS) for p in s]
+    log_prior = [_log_probabilities(p) for p in s]
+    if n_iter > 0:
+        s = _compatible_start(A, obs_vecs, s, log_prior)
     for _ in range(int(n_iter)):
         max_delta = 0.0
         for n in range(n_factors):
             msg = np.zeros(model.factor_sizes[n])
             for m in range(model.n_modalities):
                 msg = msg + factorial_likelihood_message(A[m], obs_vecs[m], s, n)
-            new = softmax(log_prior[n] + msg)
+            log_post = log_prior[n] + msg
+            if not np.any(np.isfinite(log_post)):
+                raise ValueError("observation has zero evidence under the supplied prior")
+            new = softmax(log_post)
             max_delta = max(max_delta, float(np.max(np.abs(new - s[n]))))
             s[n] = new
         if max_delta < tol:

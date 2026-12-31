@@ -91,10 +91,8 @@ filterwarnings = ["error"]
 source = ["active_inference"]
 
 [tool.coverage.report]
-# Enforced by ./gate.sh full, which passes --cov. This is the measured value of
-# that exact selection: `uv run python -m pytest -q --cov=active_inference`
-# over tests/ (90.69901236935469% line coverage). The AGENTS.md "90%+" target
-# was documented but the gate ran no --cov, so nothing enforced it.
+# Minimum accepted line coverage. ./gate.sh full measures the candidate and
+# scripts/check_coverage_floor.py compares its unrounded JSON total to this floor.
 fail_under = 90.69901236935469
 
 [tool.ruff]

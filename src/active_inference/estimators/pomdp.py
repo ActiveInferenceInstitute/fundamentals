@@ -115,6 +115,8 @@ def simulate_pomdp_agent(
 ) -> GridWorldResult:
     r"""Run the discrete active-inference loop (Algorithm 9.5.1, receding horizon).
 
+    The fully observed starting cell sets the initial prior for this run,
+    overriding the grid's default ``D`` without modifying the model.
     Each step: infer the state from the observation, score every length-``horizon`` policy by
     expected free energy, pick the lowest-EFE action via ``σ(−γG)`` marginalized to actions,
     apply it (deterministic transition), and repeat until the goal observation is reached.
@@ -128,7 +130,7 @@ def simulate_pomdp_agent(
     goal = int(np.argmax(C))
 
     state = int(start)
-    belief = infer_states(model, state)           # observe own cell (A = identity)
+    belief = infer_states(model, state, prior=one_hot(state, model.n_states))
     states = [state]
     beliefs = [belief]
     actions: List[int] = []

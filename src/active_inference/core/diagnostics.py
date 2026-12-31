@@ -152,8 +152,7 @@ def gaussian_kl_mvn(
     d = mu_p.size
     if cov_p.shape != (d, d) or cov_q.shape != (d, d) or mu_q.size != d:
         raise ValueError("dimensions of mu / cov must be consistent")
-    # Solve, never invert: Σq⁻¹ cov_p (for the trace) and Σq⁻¹ diff (for the
-    # quadratic form) come from triangular solves against the Cholesky factor.
+    # Whiten the mean difference and the columns of L_p with the same factor.
     L_p = np.linalg.cholesky(cov_p)
     L_q = np.linalg.cholesky(cov_q)
     log_det_p = 2.0 * np.sum(np.log(np.diag(L_p)))
@@ -163,9 +162,9 @@ def gaussian_kl_mvn(
     diff = mu_q - mu_p
     z_diff = solve_triangular(L_q, diff, lower=True)
     quad = float(z_diff @ z_diff)
-    # trace(Σq⁻¹ Σp): solve Σq Z = Σp column-wise, then sum the diagonal.
-    Z = solve_triangular(L_q, solve_triangular(L_q, cov_p, lower=True), lower=False)
-    trace_term = float(np.trace(Z))
+    # Cyclicity gives tr(Σq⁻¹ Σp) = ||L_q⁻¹ L_p||²_F.
+    whitened = solve_triangular(L_q, L_p, lower=True)
+    trace_term = float(np.sum(whitened**2))
     return 0.5 * (
         trace_term
         + quad

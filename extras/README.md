@@ -93,7 +93,7 @@ demo builders but launch a local matplotlib window instead of writing media.
 
 | Topic | Scripts | Book sections | Focus |
 |---|---|---|---|
-| [`free_energy_variants/`](free_energy_variants/) | `visualize_free_energy_variants.py`, `simulate_free_energy_variants.py`, `interactive_free_energy_variants.py` | 11.1, 11.1.1-11.1.8, D.4 | FEF, OFE, PFE, FEEF, generalized, Bethe, and Renyi forms. |
+| [`free_energy_variants/`](free_energy_variants/) | `visualize_free_energy_variants.py`, `simulate_free_energy_variants.py`, `interactive_free_energy_variants.py` | 11.1, 11.1.1-11.1.8, D.4 | Synthetic policy scores with varied risk and information weights, and a Renyi-style certainty equivalent. |
 | [`sophisticated_inference/`](sophisticated_inference/) | `visualize_sophisticated_inference.py`, `simulate_sophisticated_inference.py`, `interactive_sophisticated_inference.py` | 11.2.1 | Planning with beliefs over future belief updates. |
 | [`inductive_planning/`](inductive_planning/) | `visualize_inductive_planning.py`, `simulate_inductive_planning.py`, `interactive_inductive_planning.py` | 11.2.2 | Policy search that reuses substructure across paths. |
 | [`state_preferences/`](state_preferences/) | `visualize_state_preferences.py`, `simulate_state_preferences.py`, `interactive_state_preferences.py` | 11.2.3, 11.2.5 | Preferences over states and time-dependent preference schedules. |

@@ -174,6 +174,24 @@ class TestKL:
         q[0] = 1.0
         assert math.isinf(grid_kl_divergence(p, q, x))
 
+    def test_correlated_mvn_kl_matches_direct_formula_in_both_directions(self) -> None:
+        p = (np.array([0.5, -0.2]), np.array([[2.0, 0.8], [0.8, 1.0]]))
+        q = (np.array([-0.3, 1.1]), np.array([[1.0, -0.4], [-0.4, 1.5]]))
+        divergences = []
+        for (mu, cov), (other_mu, other_cov) in [(p, q), (q, p)]:
+            delta = mu - other_mu
+            expected = 0.5 * (
+                np.trace(np.linalg.solve(other_cov, cov))
+                + delta @ np.linalg.solve(other_cov, delta)
+                - mu.size
+                + np.linalg.slogdet(other_cov)[1] - np.linalg.slogdet(cov)[1]
+            )
+            actual = gaussian_kl_mvn(mu, cov, other_mu, other_cov)
+            assert actual == pytest.approx(expected, rel=1e-12)
+            assert actual > 0
+            divergences.append(actual)
+        assert divergences[0] != pytest.approx(divergences[1])
+
     def test_mvn_kl_self_zero(self) -> None:
         rng = np.random.default_rng(0)
         A = rng.normal(size=(3, 3))

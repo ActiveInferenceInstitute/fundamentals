@@ -217,9 +217,14 @@ over factors, `Q(s) = ∏_n Q(s^(n))` (Eq. 35). Each factor's posterior is its p
 s^(n) = σ( log prior^(n) + Σ_m (E_{s∖n}[log A^(m)]) · o^(m) )
 ```
 
-Everything collapses to the Chapter 9 single-factor model when `N = M = 0`; the companion
-verifies this exactly against the Eq. 15 weather posterior. The factorial expected free energy
-sums risk + ambiguity over modalities (Eq. 38a):
+For an observed index or one-hot vector with `N = M = 0`, the posterior comes
+directly from Chapter 9's `infer_states`. States with zero prior or likelihood
+keep zero mass, and an observation with zero evidence raises `ValueError`.
+A soft factorial belief weights log likelihoods as in Eq. 36. For soft
+evidence in the flat model, `infer_states` instead takes the log of the
+weighted likelihood sum. These operations agree for a single observed outcome.
+
+The factorial expected free energy sums risk + ambiguity over modalities (Eq. 38a):
 
 ```
 G = Σ_m [ o^(m)·(log o^(m) − log C^(m)) + H^(m)·s ]   with  o^(m) = A^(m) contracted with all factors
@@ -297,8 +302,9 @@ Every claim is checked against an oracle (see `tests/core/test_pomdp.py::TestDir
 - **Example 10.6 (§10.2)**: `learn_precision` converges to a self-consistent fixed point
   (`∂F/∂γ ≈ 0`) with the book's close-⇒-higher-`γ` ordering.
 - **Factorial (§10.3)** (`tests/core/test_pomdp.py::TestFactorialDepth`,
-  `tests/estimators/test_pomdp.py::TestTwoArmedBandit`): `factorial_infer_states` and
-  `factorial_efe` reduce **exactly** to the Chapter 9 single-factor case (Eq. 15 posterior);
+  `tests/estimators/test_pomdp.py::TestTwoArmedBandit`): for a single factor,
+  modality and observed outcome, `factorial_infer_states` and `factorial_efe`
+  reduce **exactly** to the Chapter 9 case (Eq. 15 posterior);
   mean-field factors stay independent; the two-armed bandit agent learns the true context
   (belief → the right machine for both contexts) and exploits it, and the hint carries `ln 2`
   nats of context info-gain.

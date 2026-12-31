@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -51,6 +52,20 @@ def test_exact_floor_passes(tmp_path: Path) -> None:
     """The declared value itself is acceptable (the check fails only below it)."""
     result = run_checker(tmp_path, declared_floor())
     assert result.returncode == 0
+
+
+def test_guide_references_the_configured_floor_without_copying_a_measurement() -> None:
+    """Keep the coverage policy in one place as measured totals change."""
+    guide = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    testing = guide.split("## Testing", 1)[1].split("\n## ", 1)[0]
+    assert "`[tool.coverage.report] fail_under`" in testing
+    assert "[pyproject.toml](pyproject.toml)" in testing
+    assert "totals.percent_covered" in testing
+    assert not re.search(r"\d+(?:\.\d+)?\s*%", testing)
+
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "[tool.coverage.report] fail_under" in workflow
+    assert str(declared_floor()) not in workflow
 
 
 def test_full_arm_invokes_the_checker() -> None:

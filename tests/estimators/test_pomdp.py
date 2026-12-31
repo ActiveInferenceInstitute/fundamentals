@@ -27,6 +27,15 @@ class TestGridWorld:
         assert int(np.argmax(m.B[1][:, 0])) == 3   # down
         assert int(np.argmax(m.B[3][:, 0])) == 1   # right
 
+    @pytest.mark.parametrize("goal", [4, 8])
+    def test_known_start_overrides_grid_prior_for_this_run(self, goal: int) -> None:
+        model = make_gridworld(3, 3, goal=goal)
+        result = simulate_pomdp_agent(model, start=4, horizon=2)
+        assert result.states[0] == 4
+        assert result.n_steps_to_goal == (0 if goal == 4 else 2)
+        np.testing.assert_array_equal(result.beliefs, np.eye(9)[result.states])
+        np.testing.assert_array_equal(model.D, one_hot(0, 9))
+
     def test_agent_reaches_goal_optimally(self) -> None:
         # ISC: the EFE-planning agent navigates corner-to-corner in the minimum 4 steps.
         m = make_gridworld(3, 3, goal=8)

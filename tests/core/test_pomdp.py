@@ -167,6 +167,33 @@ class TestStateInference:
         with pytest.raises(ValueError, match="zero evidence"):
             forward_filter(model, [0, 0])
 
+    def test_filter_recovers_a_state_after_its_output_probability_rounds_to_zero(self) -> None:
+        A = np.array([[0.125, 1.0], [0.875, 0.0]])
+        model = POMDPModel(A=A, D=np.full(2, 0.5), B=np.eye(2))
+        beliefs = forward_filter(model, [0] * 360 + [1])
+        # Odds of 2**-1080 round to zero, but only state 0 can emit observation 1.
+        np.testing.assert_array_equal(beliefs[-2:], [[0.0, 1.0], [1.0, 0.0]])
+        np.testing.assert_allclose(beliefs.sum(axis=1), 1.0, rtol=1e-12)
+
+    def test_filter_preserves_transition_products_below_float_range(self) -> None:
+        A = np.array([[1.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
+        model = POMDPModel(A=A, D=np.array([1e-200, 1.0, 0.0]))
+        B = np.array([[1e-200, 0.0, 0.0], [2e-200, 0.0, 0.0], [1.0, 1.0, 1.0]])
+        # Observation 0 selects predicted masses 1e-400 and 2e-400.
+        beliefs = forward_filter(model, [0, 0], B=B)
+        np.testing.assert_allclose(beliefs[1], [1 / 3, 2 / 3, 0.0], rtol=1e-12)
+        # Observation 1 instead selects the absorbing state, which cannot emit 0.
+        with pytest.raises(ValueError, match="zero evidence"):
+            forward_filter(model, [0, 1, 0], B=B)
+
+    def test_filter_combines_transition_columns_before_categorical_evidence(self) -> None:
+        A = np.array([[0.75, 0.25], [0.25, 0.75]])
+        B = np.array([[0.5, 0.25], [0.5, 0.75]])
+        model = POMDPModel(A=A, D=np.full(2, 0.5), B=B)
+        beliefs = forward_filter(model, np.array([[1.0, 0.0], [0.25, 0.75]]))
+        # Predicted masses (7/16, 9/16) times likelihoods (3/8, 5/8) give odds 7:15.
+        np.testing.assert_allclose(beliefs, [[0.75, 0.25], [7 / 22, 15 / 22]], rtol=1e-12)
+
     def test_tiny_joint_masses_preserve_odds_and_structural_zeros(self) -> None:
         # Positive joint masses 1e-400 and 6e-400 both underflow as products.
         likelihood = np.array([1e-200, 2e-200, 0.0, 0.7])

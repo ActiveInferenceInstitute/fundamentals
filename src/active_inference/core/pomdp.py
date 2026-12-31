@@ -265,6 +265,11 @@ def infer_states(model: POMDPModel, obs: "int | np.ndarray", *,
     A = np.asarray(model.A, dtype=float)
     o = _observation_vector(obs, A.shape[0])
     d = _probability_vector(model.D if prior is None else prior, name="prior", length=A.shape[1])
+    return np.exp(_log_posterior(A, o, _log_probabilities(d)))
+
+
+def _log_posterior(A: np.ndarray, o: np.ndarray, log_prior: np.ndarray) -> np.ndarray:
+    """Condition a log prior on a validated observation and normalize in log space."""
     observed = o > 0
     if np.count_nonzero(observed) == 1:
         log_likelihood = _log_probabilities(A[np.argmax(o)])
@@ -272,10 +277,11 @@ def infer_states(model: POMDPModel, obs: "int | np.ndarray", *,
         # Even A[o, s] * weight[o] can underflow before multiplying by the prior.
         terms = _log_probabilities(A[observed]) + np.log(o[observed, None])
         log_likelihood = logsumexp(terms, axis=0)
-    log_post = log_likelihood + _log_probabilities(d)
-    if not np.any(np.isfinite(log_post)):
+    log_joint = log_likelihood + log_prior
+    log_evidence = logsumexp(log_joint)
+    if not np.isfinite(log_evidence):
         raise ValueError("observation has zero evidence under the supplied prior")
-    return softmax(log_post)
+    return log_joint - log_evidence
 
 
 # ---------------------------------------------------------------------------
@@ -524,12 +530,14 @@ def forward_filter(
     * ``t > 0``: ``s^{(t)} = σ(log A^\top \hat o^{(t)} + log B s^{(t-1)})``
 
     The ``B`` matrix propagates the previous belief to a prior for the current step
-    (the discrete analogue of the Kalman predict step).
+    (the discrete analogue of the Kalman predict step). The filter keeps log
+    beliefs so that a tiny probability can recover even if it rounds to zero
+    in a returned row. An observation with zero evidence raises ``ValueError``.
 
     Args:
         model: :class:`POMDPModel` with ``A`` and ``D`` matrices.
         observations: ``(T,)`` int sequence of observation indices *or* ``(T, O)``
-            one-hot array.  Passed directly to :func:`infer_states`.
+            array of one-hot or categorical observations.
         B: ``(C, C)`` column-stochastic transition matrix.  If ``None``, uses
             ``model.B[0]`` (the first control slice of the stored tensor).
 
@@ -546,15 +554,17 @@ def forward_filter(
             raise ValueError("B must be a column-stochastic (C, C) transition matrix")
     if T > 1 and _B is None:
         raise ValueError("forward_filter needs B or model.B for sequences longer than one")
-    beliefs = np.zeros((T, model.n_states))
-    for t in range(T):
-        obs_t = int(obs_arr[t]) if obs_arr.ndim == 1 else obs_arr[t]
-        if t == 0:
-            beliefs[t] = infer_states(model, obs_t)
-        else:
-            assert _B is not None
-            prior_t = _B @ beliefs[t - 1]
-            beliefs[t] = infer_states(model, obs_t, prior=prior_t)
+    log_B = _log_probabilities(_B) if _B is not None else None
+    log_belief = _log_probabilities(model.D)
+    beliefs = np.empty((T, model.n_states))
+    for t, obs_t in enumerate(obs_arr):
+        if t:
+            assert log_B is not None
+            # Sum B[next, previous] times the belief over previous states.
+            log_belief = logsumexp(log_B + log_belief, axis=1)
+        o = _observation_vector(obs_t, model.n_obs)
+        log_belief = _log_posterior(model.A, o, log_belief)
+        beliefs[t] = np.exp(log_belief)
     return beliefs
 
 

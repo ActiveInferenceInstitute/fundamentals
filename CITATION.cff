@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this code in your work, please cite both this repository and the book it follows (listed under references)."
+title: "Fundamentals of Active Inference — Python Companion"
+type: software
+abstract: >-
+  Open source Python companion to 'Fundamentals of Active Inference' by
+  Sanjeev V. Namjoshi (MIT Press).
+authors:
+  - name: "Active Inference Institute"
+version: "2026.12.16"
+license: MIT
+repository-code: "https://github.com/ActiveInferenceInstitute/fundamentals"
+references:
+  - type: book
+    title: "Fundamentals of Active Inference: Principles, Algorithms, and Applications of the Free Energy Principle for Engineers"
+    authors:
+      - family-names: "Namjoshi"
+        given-names: "Sanjeev V."
+    publisher:
+      name: "MIT Press"
+    year: 2026
+    isbn: "9780262050951"

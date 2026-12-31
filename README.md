@@ -548,6 +548,8 @@ book it follows:
 }
 ```
 
+[`CITATION.cff`](CITATION.cff) holds the machine-readable record of both.
+
 ## Community
 
 This companion is maintained by the

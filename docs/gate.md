@@ -58,20 +58,30 @@ regenerating files, run `uv run python -m pytest -q tests/staged_manuscript_link
 
 ## CI shape
 
-`.github/workflows/ci.yml` runs six jobs: `lint` (once, not once per
-interpreter), `tests` on every declared Python version (3.11 through 3.14),
-`full coverage`, `repository validators` (which also runs `docs`, `contract`, and
-`manuscript-check`), `manuscript render` (which installs Pandoc 3.1.3, matching
-pandoc-crossref 0.3.16.0a, and TeX before running `manuscript`), and
-`gnn conformance (pinned)`. Both manuscript formats disable syntax highlighting
-with `--no-highlight` on Pandoc 3.1.3. Every job installs `uv` and its interpreter through
-the shared composite step
+`.github/workflows/ci.yml` defines six jobs, all advisory and non-required
+while the workflow is being re-enabled; none of them belongs in a ruleset yet.
+Pull requests run the lean lane: `lint` (once, not once per interpreter),
+`tests` on Python 3.14 only, and `gnn conformance (pinned)`. The heavy jobs —
+`full coverage`, `repository validators` (which also runs `docs`, `contract`,
+and `manuscript-check`), and `manuscript render` (which installs Pandoc 3.1.3,
+matching pandoc-crossref 0.3.16.0a, and TeX before running `manuscript`) — run
+on pushes to `main`, a nightly `schedule`, and `workflow_dispatch`, and are
+skipped on pull requests. On pushes to `main`, the nightly schedule, and manual
+dispatches, `tests` runs the full matrix on every declared Python version (3.11
+through 3.14); the `full` and `manuscript` arms run once on one interpreter so
+the slow suite and external render tools stay bounded. Job keys and display
+names are the same on both lanes, so a heavy job can later become a required
+check without a rename. Both manuscript formats disable syntax highlighting
+with `--no-highlight` on Pandoc 3.1.3.
+
+Every job installs `uv` and its interpreter through the shared composite step
 `ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448`,
 installs the locked environment once with `uv sync --locked`, and then calls the
-arms listed above. The `full` and `manuscript` arms run once on one interpreter
-so the slow suite and external render tools stay bounded, while the matrix
-covers every classifier-declared Python version. The gate exports
-`MPLBACKEND=Agg`, so the workflow does not repeat it.
+arms listed above. The composite enables uv's dependency cache by default
+(`enable-cache: true`, keyed on `**/uv.lock`), so the workflow adds no separate
+cache step. The gate exports `MPLBACKEND=Agg`, so the workflow does not repeat
+it. Hosted runs are advisory; the local `./gate.sh` arms remain the merge
+evidence, including while the workflow is disabled.
 
 The `gnn` arm caches the parser runtime under
 `$GATE_CACHE/gnn-runtime-<commit>-<requirements-sha256>`, using the full commit

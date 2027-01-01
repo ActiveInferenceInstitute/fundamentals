@@ -150,21 +150,29 @@ surface fits the situation:
 
 ## CI Integration
 
-`.github/workflows/ci.yml` runs six jobs; every job installs the locked
-environment with `uv sync --locked` (the lock must be current with
-`pyproject.toml`) and then calls the arms of `./gate.sh` in the table below:
+`.github/workflows/ci.yml` defines six advisory, non-required jobs; every job
+installs the locked environment with `uv sync --locked` (the lock must be
+current with `pyproject.toml`) and then calls the arms of `./gate.sh` in the
+table below. Pull requests run the lean lane only: `lint`, `tests (py3.14)`, and
+`gnn conformance (pinned)`. The full `tests` matrix (3.11 through 3.14) and the
+heavy `full coverage`, `repository validators`, and `manuscript render` jobs run
+on pushes to `main`, a nightly `schedule`, and `workflow_dispatch`; on pull
+requests the heavy jobs are reported as skipped. Job keys and names are
+unchanged across both lanes.
 
-| Job | Arm | What it runs |
-|---|---|---|
-| `lint` | `./gate.sh lint` | `ruff check .` once, not once per interpreter |
-| `tests (py3.11)` … `tests (py3.14)` | `./gate.sh fast` | the unit, contract, documentation, menu, chapter smoke, and demo smoke suites on every classifier-declared Python version |
-| `full coverage` | `./gate.sh full` | the whole pytest suite including extras smoke tests, plus the exact coverage-floor check |
-| `repository validators` | `./gate.sh docs`, `./gate.sh contract`, `./gate.sh validators`, `./gate.sh manuscript-check` | the documentation and Education contracts, the validators listed above, and the manuscript contract check |
-| `manuscript render` | `./gate.sh manuscript` | the manuscript validation, HTML/PDF render with pinned Pandoc and pandoc-crossref plus TeX, and staged-link checks |
-| `gnn conformance (pinned)` | `./gate.sh gnn` | the pinned-runtime provisioning, `validate_gnn_spec.py`, and `tests/test_gnn_spec.py` with that runtime so the pinned-parser case executes rather than skipping |
+| Job | Arm | What it runs | Lane |
+|---|---|---|---|
+| `lint` | `./gate.sh lint` | `ruff check .` once, not once per interpreter | PR, main, nightly, manual |
+| `tests (py3.11)` … `tests (py3.14)` | `./gate.sh fast` | the unit, contract, documentation, menu, chapter smoke, and demo smoke suites on every classifier-declared Python version | PR on `py3.14`; all four on main, nightly, manual |
+| `full coverage` | `./gate.sh full` | the whole pytest suite including extras smoke tests, plus the exact coverage-floor check | main, nightly, manual |
+| `repository validators` | `./gate.sh docs`, `./gate.sh contract`, `./gate.sh validators`, `./gate.sh manuscript-check` | the documentation and Education contracts, the validators listed above, and the manuscript contract check | main, nightly, manual |
+| `manuscript render` | `./gate.sh manuscript` | the manuscript validation, HTML/PDF render with pinned Pandoc and pandoc-crossref plus TeX, and staged-link checks | main, nightly, manual |
+| `gnn conformance (pinned)` | `./gate.sh gnn` | the pinned-runtime provisioning, `validate_gnn_spec.py`, and `tests/test_gnn_spec.py` with that runtime so the pinned-parser case executes rather than skipping | PR, main, nightly, manual |
 
 Every job installs `uv` and its interpreter through the shared composite step
-`ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448`.
+`ActiveInferenceInstitute/.github/.github/actions/setup-python-uv@7159e67315330aac8e414aebae0ad1e999a41448`,
+which enables uv's dependency cache by default (`enable-cache: true`, keyed on
+`**/uv.lock`).
 
 Not in CI, and why: the batch renderers (`run_all_figures.py`,
 `export_notebooks.py`, the `run_all_chapter_*.sh` wrappers) write the gitignored

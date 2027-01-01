@@ -123,7 +123,7 @@ notes.
 One entry point runs everything CI runs, arm by arm. A job in
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) installs the locked
 environment and then calls one arm, so the command you run locally is the
-command CI runs. Hosted GitHub Actions is currently unavailable for the Institute's GitHub organization (billing lock), so workflows do not run on push or pull request. Run `./gate.sh all` (or the arms your change
+command CI runs. Hosted GitHub Actions is currently unavailable for the Institute's GitHub organization (billing lock) and the `ci` workflow is disabled; when it is re-enabled every hosted job is advisory and non-required. Pull requests run the lean lane (`lint`, `tests` on Python 3.14, and pinned GNN conformance), while the full `tests` matrix and the `full`, `validators`, and `manuscript` jobs run on pushes to `main`, a nightly schedule, and manual dispatch. Run `./gate.sh all` (or the arms your change
 touches) locally on the exact commit; that output is the merge evidence.
 
 ```bash
@@ -523,7 +523,7 @@ The directory mirrors `src/active_inference/` one-for-one (see
 - [~] **Part III, Ch. 12** — factor graphs and message passing: sum-product belief propagation, backward smoothing, VMP updates, and hybrid discrete/continuous bridges.
 - [~] **Part III, Ch. 13** — applications: robotics navigation/control and social-inference demos built from tested primitives.
 - [~] **Part III, Ch. 14** — Bayesian mechanics: ergodic density, entropy/VFE bounds, Markov-blanket flow, and coupling diagnostics.
-- [x] **Repository** — the Chapter 9 weather model is declared as GNN in `specs/` and gated by a pinned-parser conformance test and validator; CI (`.github/workflows/ci.yml`) covers lint, the declared Python matrix, the full test suite and coverage floor, the documentation and Education contracts, the artifact validators, the manuscript render, and the pinned GNN parser.
+- [x] **Repository** — the Chapter 9 weather model is declared as GNN in `specs/` and gated by a pinned-parser conformance test and validator; CI (`.github/workflows/ci.yml`, advisory) covers lint, the declared Python matrix, the full test suite and coverage floor, the documentation and Education contracts, the artifact validators, the manuscript render, and the pinned GNN parser. Pull requests run only `lint`, `tests` on Python 3.14, and the pinned GNN job; the full matrix and the heavy jobs run on pushes to `main`, nightly, and manual dispatch.
 
 ## Contributing
 

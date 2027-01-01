@@ -120,8 +120,9 @@ commit `fe5f9cc0d717e71e3855e0029843da4cc98ef3d4`).
   requires the pinned parser to agree with `active_inference.gnn_spec`. It exits
   `2` when no pinned runtime is available (a reported *not run*) or when the
   pin's tag/revision binding cannot be verified (a reported *not verified*);
-  neither is a pass. CI's `gnn conformance` job provisions the runtime and passes
-  `--verify-tag-remote`, so the check is required there.
+  neither is a pass. CI's advisory `gnn conformance` job provisions the runtime
+  and passes `--verify-tag-remote`, so the pinned-parser case runs there instead
+  of skipping.
 - Change the model in the declaration and the chapter literals together; never
   leave one describing a model the other does not implement.
 

@@ -52,9 +52,12 @@ repository and with the inspected PDF source spine, not with stale plans.
   smoke suites) on every classifier-declared Python version (3.11–3.14), `full`
   with the exact coverage floor, `docs`, `contract`, `validators` plus
   `manuscript-check`, the `manuscript` HTML/PDF render with pinned Pandoc,
-  pandoc-crossref, and TeX, and the required `gnn conformance (pinned)` job,
-  whose `gnn` arm provisions the pinned parser runtime. The batch renderers and
-  `--require-pdf` forms stay local.
+  pandoc-crossref, and TeX, and the `gnn conformance (pinned)` job, whose `gnn`
+  arm provisions the pinned parser runtime. Every job is advisory and
+  non-required: pull requests run only `lint`, `tests` on Python 3.14, and
+  `gnn conformance (pinned)`; the full matrix and the `full`, `validators`, and
+  `manuscript` jobs run on pushes to `main`, a nightly schedule, and manual
+  dispatch. The batch renderers and `--require-pdf` forms stay local.
 
 ## Current Increment
 
@@ -90,11 +93,15 @@ The acceptance gates for this state are:
 - `uv run python scripts/validate_gnn_spec.py --gnn-runtime <pinned-venv>/bin/python`
 
 `.github/workflows/ci.yml` runs the lint, unit, contract, documentation, and
-smoke suites on every push to `main` and every pull request, the full coverage
-floor, the static validators, the manuscript render, and the GNN gate against
-the parser revision pinned in `specs/gnn-pin.json`. The batch renderers and the
-`--require-pdf` forms stay local: the inspected source PDF is machine-local,
-and its absence is reported as *not run*.
+smoke suites on every push to `main`, pull request, nightly schedule, and manual
+dispatch (pull requests use Python 3.14 for `tests`; the full 3.11–3.14 matrix
+runs on pushes to `main`, the nightly schedule, and manual dispatch), the full
+coverage floor, the static validators, and the manuscript render on pushes to
+`main`, the nightly schedule, and manual dispatch, and the GNN gate against the
+parser revision pinned in `specs/gnn-pin.json`. All hosted jobs are advisory
+and non-required. The batch renderers and the `--require-pdf` forms stay local:
+the inspected source PDF is machine-local, and its absence is reported as
+*not run*.
 
 ## Open Work
 <!-- Review record 2026-08-01: deepest hostile red-team review found no MAJOR

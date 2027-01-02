@@ -93,6 +93,12 @@ class TestIntAtLeast:
         with pytest.raises(ValueError, match="integer"):
             require_int_at_least(2.5)
 
+    def test_rejects_bool(self) -> None:
+        with pytest.raises(ValueError, match="integer"):
+            require_int_at_least(True)
+        with pytest.raises(ValueError, match="integer"):
+            require_int_at_least(False, minimum=0)
+
 
 class TestFiniteArray:
     def test_accepts_finite(self) -> None:

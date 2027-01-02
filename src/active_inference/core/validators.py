@@ -66,8 +66,12 @@ def require_in_unit_interval(
 
 def require_int_at_least(x: int, *, minimum: int = 1,
                           name: str = "value") -> int:
-    """Return ``x`` as an int after enforcing integer type and lower bound."""
-    if not isinstance(x, (int, np.integer)):
+    """Return ``x`` as an int after enforcing integer type and lower bound.
+
+    ``bool`` is rejected. It subclasses ``int``, but it is not a count;
+    observation indices in this package already exclude it.
+    """
+    if isinstance(x, bool) or not isinstance(x, (int, np.integer)):
         raise ValueError(f"{name} must be an integer, got {type(x).__name__}")
     x = int(x)
     if x < minimum:
